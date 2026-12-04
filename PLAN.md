@@ -26,9 +26,10 @@ read-only-by-default TUI milestones, v0.3 structured editing and v0.4 source
 inspection and runtime/TLS dashboards are complete. The v0.4 series includes
 semantic highlighting, matcher navigation, inline findings, Caddy diagnostics,
 source folding, source-aware log filtering, safety/performance fixes and
-single-slot editor recovery snapshots. v0.4.3 is a compatibility update: the
-reviewed Caddy baseline moved to v2.11.8 and a rejected reload now reports the
-warnings Caddy returns with the error. Remote operations remain the next
+single-slot editor recovery snapshots. v0.4.3 is a compatibility update: a
+rejected reload now reports the warnings Caddy returns with the error, and the
+reviewed Caddy baseline is v2.11.9 (recorded in docs/caddy-compatibility.md).
+Remote operations remain the next
 planned area, organized as independent inspection / write / service-control
 tracks with separate entry criteria (see "v0.5 and later"); none is committed
 to a v0.5 delivery yet.
@@ -629,7 +630,7 @@ Acceptance: an existing Caddyfile containing comments, unknown directives, neste
   Target layout preview:
 
   ```text
-   lazycaddy dev · Caddy v2.11.8 · Config: Caddyfile       UNKNOWN  RUNNING  RO
+   lazycaddy dev · Caddy v2.11.9 · Config: Caddyfile       UNKNOWN  RUNNING  RO
   +---------------------------+ +--------------------------------------------------+
   | Documents                 | | Source: /etc/caddy/Caddyfile                     |
   | ...                       | | ...                                              |
