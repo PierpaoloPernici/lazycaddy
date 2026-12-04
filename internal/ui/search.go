@@ -335,7 +335,7 @@ func (m *Model) searchView(width, height int) string {
 	separator := dimStyle.Render(strings.Repeat("─", contentW))
 	footer := renderFooterKeys("↑/↓ navigate · PgUp/PgDown scroll · Enter open · Esc close")
 	content := strings.Join([]string{header, separator, m.searchViewport.View(), separator, footer}, "\n")
-	return commandPaletteStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(commandPaletteStyle, boxW-2, boxH-2).Render(content)
 }
 
 // syncSearchViewport sizes the search viewport and refreshes its content

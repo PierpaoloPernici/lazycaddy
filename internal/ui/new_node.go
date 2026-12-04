@@ -245,7 +245,7 @@ func (m *Model) newNodeView(width, height int) string {
 			body.WriteString(truncateToWidth(prefix+label, contentW) + "\n")
 		}
 		title := truncateToWidth("New node · ↑/↓ choose · Ctrl-H help · Enter select · Esc cancel", contentW)
-		return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+		return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 	}
 
 	label := "name> "
@@ -262,7 +262,7 @@ func (m *Model) newNodeView(width, height int) string {
 	}
 	body += dimStyle.Render("Enter create · Ctrl-H help · Esc back")
 	title := "New " + m.structuredAddName + " · Esc cancel"
-	return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body)
+	return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body)
 }
 
 func (m *Model) newNodeTarget() string {

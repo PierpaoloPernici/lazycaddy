@@ -213,7 +213,7 @@ func (m *Model) diagnosticsView(width, height int) string {
 			body.WriteString(line + "\n")
 		}
 	}
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + body.String())
 }
 
 // firstErrMessage returns the message of the first diagnostic (for the
@@ -262,7 +262,7 @@ func (m *Model) diagnosticDetailView(width, height int) string {
 		m.syncDetailContent()
 	}
 
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(
 		activeTitleStyle.Render(title) + "\n\n" + m.detailViewport.View(),
 	)
 }

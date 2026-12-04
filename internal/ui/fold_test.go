@@ -470,7 +470,6 @@ func TestFold_PaneGeometryUnchanged(t *testing.T) {
 // rendered with the fold indicator style and keeps the exact gutter width
 // (no misalignment with the numbered rows).
 func TestFold_IndicatorStyleVerbatim(t *testing.T) {
-	withANSIColorProfile(t)
 	m := foldModel(t)
 	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 	_ = m.View()

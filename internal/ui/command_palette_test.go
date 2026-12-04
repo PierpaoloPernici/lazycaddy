@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestCommandPalette_OpensAndFilters(t *testing.T) {
@@ -520,7 +519,7 @@ func TestCommandPalette_ViewSizing(t *testing.T) {
 	}
 
 	// renderLineOnSurface clamps a non-positive width to one column.
-	if got := renderLineOnSurface("x", 0, lipgloss.AdaptiveColor{}); got == "" {
+	if got := renderLineOnSurface("x", 0, nil); got == "" {
 		t.Error("renderLineOnSurface at width 0 rendered empty")
 	}
 

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // showDiffModal opens the shared diff modal with the given lines and
@@ -412,5 +412,5 @@ func (m *Model) diffView(width, height int) string {
 	if spans, ok := m.selectionSpans(textPaneDiff); ok {
 		content = renderSelectionOverlay(content, m.diffViewport.Width, m.diffViewport.Height, spans)
 	}
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + content)
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + content)
 }

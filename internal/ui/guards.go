@@ -89,7 +89,7 @@ func (m *Model) unsavedConfirmView(width, height int) string {
 	body.WriteString("s  save (stays in the app; the save is async)\n")
 	body.WriteString("d  discard & quit\n")
 	body.WriteString("Esc  cancel and keep editing")
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 }
 
 // recordError appends a failure to the bounded error history. Every entry
@@ -157,7 +157,7 @@ func (m *Model) errorHistoryView(width, height int) string {
 		paneContentW = 1
 	}
 	m.syncErrorHistoryViewport(paneContentW, bodyH)
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n\n" + m.errorHistoryViewport.View())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + m.errorHistoryViewport.View())
 }
 
 // syncErrorHistoryViewport sizes the error-history viewport and rebuilds

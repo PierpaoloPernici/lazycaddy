@@ -190,7 +190,7 @@ func (m *Model) logView(width, height int) string {
 	if spans, ok := m.selectionSpans(textPaneLogs); ok {
 		content = renderSelectionOverlay(content, m.logViewport.Width, m.logViewport.Height, spans)
 	}
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
 }
 
 // syncLogViewport sizes the log viewport to the pane and refreshes its
@@ -268,7 +268,7 @@ func (m *Model) logDetailView(width, height int) string {
 	if m.logDetailViewport.Height != bodyH {
 		m.syncLogDetailContent(width, height)
 	}
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n\n" + m.logDetailViewport.View())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + m.logDetailViewport.View())
 }
 
 // syncLogDetailContent sizes the log detail viewport and rebuilds its

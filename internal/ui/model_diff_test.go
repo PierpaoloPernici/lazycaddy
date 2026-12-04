@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // TestModelDiff_NoWorkingCopyShowsHint verifies that pressing D before

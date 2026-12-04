@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestStructuredAdd_PlansValidatesAndOpensDiff(t *testing.T) {

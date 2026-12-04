@@ -389,7 +389,7 @@ func (m *Model) backupView(width, height int) string {
 	}
 	body.WriteString("\n")
 	body.WriteString(m.backupViewport.View())
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 }
 
 // syncBackupViewport sizes the backup viewport and rebuilds its content
@@ -455,5 +455,5 @@ func (m *Model) rollbackConfirmView(width, height int) string {
 	body.WriteString("\n")
 	body.WriteString(dimStyle.Render("the current file is validated and backed up before the restore") + "\n")
 	body.WriteString(dimStyle.Render("Caddy is never reloaded implicitly by a rollback"))
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 }

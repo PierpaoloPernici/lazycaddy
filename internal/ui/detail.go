@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // updateDetailKey handles keys when the diagnostics detail view is
@@ -108,6 +108,24 @@ func (m *Model) buildDetailBody(bodyW int) string {
 // in View(). All pane/modal styles are copies of paneStyle with the same
 // border and padding, so paneStyle.GetVerticalFrameSize() is correct for
 // every renderer.
+// boxStyleFor returns style sized for a pane or modal whose visible size is
+// width by height.
+//
+// Lip Gloss v1 added the border on top of the requested size: Width(w) and
+// Height(h) produced a box of w+border by h+border, with padding inside the
+// requested area. v2 sizes the whole box, border and padding included, so the
+// border has to be added back to reproduce the same geometry. The content
+// area then matches too, because v2 subtracts the full frame from the total.
+//
+// Every pane and modal in this package is built through this helper, which
+// keeps the layout arithmetic expressed in visible rows and columns instead of
+// leaking the border size into every renderer.
+func boxStyleFor(style lipgloss.Style, width, height int) lipgloss.Style {
+	return style.
+		Width(width + style.GetHorizontalBorderSize()).
+		Height(height + style.GetVerticalBorderSize())
+}
+
 func (m *Model) paneContentH(height int) int {
 	width := m.width
 	if width == 0 {

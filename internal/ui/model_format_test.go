@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestModelFormatAndValidate_DisabledWithoutGraph(t *testing.T) {

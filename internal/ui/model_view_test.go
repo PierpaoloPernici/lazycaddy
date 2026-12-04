@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestCopyKeyCopiesExactSelectedNodeRange(t *testing.T) {
@@ -518,7 +518,7 @@ func TestModelManualScrollNotOverriddenByReveal(t *testing.T) {
 	if m.viewport.YOffset != 0 {
 		t.Errorf("YOffset = %d, want 0 after scrolling up past the selection", m.viewport.YOffset)
 	}
-	if !strings.Contains(m.View(), "respond ok") {
+	if !strings.Contains(stripANSI(m.View()), "respond ok") {
 		t.Errorf("top of source not visible after scrolling up")
 	}
 }
@@ -855,7 +855,6 @@ func TestModelHeader_WriteModeBadge(t *testing.T) {
 // TestModelHeader_BrandVersion verifies that the header shows the
 // application name and the injected version.
 func TestModelHeader_BrandVersion(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
@@ -877,7 +876,6 @@ func TestModelHeader_BrandVersion(t *testing.T) {
 // TestModelHeader_ResponsiveNarrow verifies that the header keeps its
 // badges on narrow terminals and truncates the path instead of overflowing.
 func TestModelHeader_ResponsiveNarrow(t *testing.T) {
-	withANSIColorProfile(t)
 
 	longPath := "/very/long/path/to/the/caddy/configuration/file/Caddyfile"
 	fs := map[string]string{longPath: "example.test {\n}\n"}
@@ -919,7 +917,6 @@ func TestModelHeader_ResponsiveNarrow(t *testing.T) {
 // render in a dedicated strip above the footer and do not push the header
 // out of place.
 func TestModelStatusStrip_AboveFooter(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
@@ -961,7 +958,6 @@ func TestModelStatusStrip_AboveFooter(t *testing.T) {
 // TestModelStatusStrip_WarningMessage verifies that warning messages are
 // surfaced in the status strip and kept out of the footer.
 func TestModelStatusStrip_WarningMessage(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
@@ -987,7 +983,6 @@ func TestModelStatusStrip_WarningMessage(t *testing.T) {
 // TestModelFooter_StaysCompact verifies that the navigation footer remains
 // on one line at a normal terminal width.
 func TestModelFooter_StaysCompact(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
@@ -20,8 +20,7 @@ func renderWithANSI(src []byte) string {
 }
 
 func renderWithANSISelected(src []byte, startLine, endLine int) string {
-	defer ansiColorProfile()()
-	return highlightSource(src, startLine, endLine, nil, nil)
+	return ansi256(highlightSource(src, startLine, endLine, nil, nil))
 }
 
 var gutterRe = regexp.MustCompile(`^\s*\d+[│▎][ !iEW] `)
@@ -323,11 +322,19 @@ func TestHighlightSourceNoSelection(t *testing.T) {
 	}
 }
 
-// renderLogDetailANSI renders one entry's detail with ANSI output forced
-// on, then restores the terminal-agnostic profile, mirroring renderWithANSI.
+// renderLogDetailANSI renders one entry's detail and downsamples every line
+// to the ANSI-256 profile the color assertions describe, mirroring
+// renderWithANSI.
 func renderLogDetailANSI(entry logs.Entry, maxW int) []string {
-	defer ansiColorProfile()()
-	return renderLogDetail(entry, maxW)
+	lines := renderLogDetail(entry, maxW)
+	if lines == nil {
+		return nil
+	}
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = ansi256(line)
+	}
+	return out
 }
 
 // accessLogSample is a realistic Caddy access log JSON line used by the

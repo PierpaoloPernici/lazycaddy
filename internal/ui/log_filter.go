@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
@@ -199,7 +199,7 @@ func (m *Model) logFilterView(width, height int) string {
 		hint,
 		help,
 	}, "\n")
-	return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(content)
 }
 
 func (m *Model) logFilterOverlay(base string, width, height int) string {

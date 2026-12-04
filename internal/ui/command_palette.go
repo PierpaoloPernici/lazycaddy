@@ -2,11 +2,12 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/cellbuf"
 )
 
@@ -620,7 +621,7 @@ func (m *Model) commandPaletteView(width, height int) string {
 	separator := commandPaletteSurfaceStyle.Width(contentW).Render(dimStyle.Render(strings.Repeat("─", contentW)))
 	footer := commandPaletteSurfaceStyle.Width(contentW).Render(renderFooterKeys("↑/↓ navigate · Enter run · Esc close"))
 	content := strings.Join([]string{header, separator, m.commandViewport.View(), separator, footer}, "\n")
-	return commandPaletteStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(commandPaletteStyle, boxW-2, boxH-2).Render(content)
 }
 
 func (m *Model) syncCommandViewport(width, height int, commands []uiCommand) {
@@ -795,15 +796,23 @@ func fillPaletteCells(buffer *cellbuf.Buffer) {
 // renderLineOnSurface renders one full-width UI band after its nested text
 // styles have been applied. Applying the background at cell level prevents
 // foreground-only Lip Gloss styles from resetting it in the middle of a line.
-func renderLineOnSurface(text string, width int, background lipgloss.AdaptiveColor) string {
+func renderLineOnSurface(text string, width int, background color.Color) string {
 	if width < 1 {
 		width = 1
 	}
 	buffer := cellbuf.NewBuffer(width, 1)
 	cellbuf.SetContent(buffer, text)
 
+	// A nil background means the band carries no surface color. Lip Gloss v2
+	// resolves adaptive colors through color.Color, where a zero
+	// compat.AdaptiveColor holds nil members and panics on conversion, so
+	// "no background" is expressed by leaving the style unset.
+	surfaceStyle := lipgloss.NewStyle()
+	if background != nil {
+		surfaceStyle = surfaceStyle.Background(background)
+	}
 	backgroundBuffer := cellbuf.NewBuffer(1, 1)
-	cellbuf.SetContent(backgroundBuffer, lipgloss.NewStyle().Background(background).Render(" "))
+	cellbuf.SetContent(backgroundBuffer, surfaceStyle.Render(" "))
 	backgroundColor := backgroundBuffer.Cell(0, 0).Style.Bg
 	blank := &cellbuf.Cell{
 		Rune:  ' ',

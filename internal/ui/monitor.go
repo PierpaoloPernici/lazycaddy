@@ -311,5 +311,5 @@ func (m *Model) changeConflictView(width, height int) string {
 		body.WriteString("r reload · Esc keep\n")
 	}
 	body.WriteString(dimStyle.Render("the running Caddy configuration is never reloaded implicitly"))
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 }

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/tls"
 )
@@ -170,7 +170,7 @@ func (m *Model) tlsView(width, height int) string {
 	if spans, ok := m.selectionSpans(textPaneTLS); ok {
 		content = renderSelectionOverlay(content, m.tlsViewport.Width, m.tlsViewport.Height, spans)
 	}
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
 }
 
 func (m *Model) syncTLSViewport(width, height int) {

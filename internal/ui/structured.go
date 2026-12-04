@@ -751,7 +751,7 @@ func (m *Model) structuredAddView(width, height int) string {
 			body.WriteString(truncateToWidth(prefix+m.structuredAddItems[i], contentW) + "\n")
 		}
 		body.WriteString("\n" + dimStyle.Render("↑/↓ choose · Enter open editor · Esc cancel"))
-		return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(
+		return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(
 			activeTitleStyle.Render("Insert comment · Esc cancel") + "\n" + body.String(),
 		)
 	}
@@ -785,7 +785,7 @@ func (m *Model) structuredAddView(width, height int) string {
 			body.WriteString(truncateToWidth(prefix+nodeLabel(m.structuredAddReorderTargets[i]), contentW) + "\n")
 		}
 		body.WriteString("\n" + dimStyle.Render("↑/↓ choose · Enter move after · Esc cancel"))
-		return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(
+		return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(
 			activeTitleStyle.Render("Move block after") + "\n" + body.String(),
 		)
 	}
@@ -801,7 +801,7 @@ func (m *Model) structuredAddView(width, height int) string {
 			body.WriteString(structuredAddFieldLine(label, field, m.structuredAddFieldCursor == i, contentW) + "\n")
 		}
 		body.WriteString("\n" + dimStyle.Render("Tab/↑↓ switch field · Enter continue/submit · Esc cancel"))
-		return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(
+		return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(
 			activeTitleStyle.Render(title+" · Esc cancel") + "\n" + body.String(),
 		)
 	}
@@ -809,7 +809,7 @@ func (m *Model) structuredAddView(width, height int) string {
 		body := target + "\n\n" +
 			truncateToWidth("args> "+m.structuredAddInput.View(), contentW) + "\n\n" +
 			dimStyle.Render("Enter arguments only · Esc returns to directive picker")
-		return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(
+		return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(
 			activeTitleStyle.Render("Add "+m.structuredAddName+" · Esc cancel") + "\n" + body,
 		)
 	}
@@ -854,7 +854,7 @@ func (m *Model) structuredAddView(width, height int) string {
 		}
 	}
 	title := truncateToWidth("Add directive · ↑/↓ choose · Ctrl-H help · Enter select · Esc cancel", contentW)
-	return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(
+	return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(
 		activeTitleStyle.Render(title) + "\n" + body.String(),
 	)
 }

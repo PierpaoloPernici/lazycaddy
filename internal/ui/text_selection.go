@@ -3,9 +3,11 @@ package ui
 import (
 	"strings"
 
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/compat"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/cellbuf"
 
@@ -860,17 +862,36 @@ func renderSelectionOverlay(text string, width, height int, spans []selection.Ce
 // color cellbuf expects. The primary path renders a probe cell through the
 // selectionBackgroundStyle, so the highlight degrades with the terminal's
 // color profile exactly like the rest of the app (mirroring the palette
-// overlay technique in fillPaletteCells). Under a NoColor profile the
-// probe carries no background, so the dark variant is used directly to
-// keep the highlight deterministic (and testable) instead of silently
-// disappearing.
+// overlay technique in fillPaletteCells).
+//
+// Lip Gloss v2 renders full fidelity and downsamples when writing, so the
+// probe always carries a background and can no longer reveal a monochrome
+// terminal. The profile is therefore consulted directly: under a monochrome
+// profile the dark variant is used, keeping the highlight deterministic
+// (and testable) instead of silently disappearing.
 func selectionHighlightColor() ansi.Color {
+	if !colorProfileHasColor() {
+		return selectionBackgroundDarkColor
+	}
 	probe := cellbuf.NewBuffer(1, 1)
 	cellbuf.SetContent(probe, selectionBackgroundStyle.Render(" "))
 	if cell := probe.Cell(0, 0); cell != nil && cell.Style.Bg != nil {
 		return cell.Style.Bg
 	}
 	return selectionBackgroundDarkColor
+}
+
+// colorProfileHasColor reports whether the detected terminal profile can
+// show colors at all. NO_COLOR and a non-terminal output both land here,
+// which is exactly the case the selection highlight has to stay visible
+// for.
+func colorProfileHasColor() bool {
+	switch compat.Profile {
+	case colorprofile.Ascii, colorprofile.NoTTY:
+		return false
+	default:
+		return true
+	}
 }
 
 // selectionBackgroundDarkColor is the dark variant of the selection

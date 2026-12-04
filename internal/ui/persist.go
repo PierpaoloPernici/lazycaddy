@@ -500,7 +500,7 @@ func (m *Model) saveConfirmView(width, height int) string {
 	body.WriteString("\n")
 	body.WriteString(dimStyle.Render("a backup is created before the file is replaced") + "\n")
 	body.WriteString(hint)
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 }
 
 // reloadConfirmView renders the centered reload-confirmation modal. It names
@@ -560,5 +560,5 @@ func (m *Model) reloadConfirmView(width, height int) string {
 	body := strings.Join(lines, "\n")
 	footer := renderFooterKeys("Enter reload · Esc cancel")
 	content := strings.Join([]string{header, separator, body, separator, footer}, "\n")
-	return commandPaletteStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(commandPaletteStyle, boxW-2, boxH-2).Render(content)
 }

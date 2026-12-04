@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/runtime"
 )
@@ -260,7 +260,7 @@ func (m *Model) runtimeView(width, height int) string {
 	if spans, ok := m.selectionSpans(textPaneRuntime); ok {
 		content = renderSelectionOverlay(content, m.runtimeViewport.Width, m.runtimeViewport.Height, spans)
 	}
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
 }
 
 func (m *Model) syncRuntimeViewport(width, height int) {

@@ -5,8 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2/compat"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/selection"
 )
@@ -314,9 +315,10 @@ func TestRenderSelectionOverlay_Guards(t *testing.T) {
 }
 
 // TestSelectionHighlightColor_NoColorFallback verifies the dark variant is
-// used when the terminal carries no color profile.
+// used when the terminal carries no color profile. Lip Gloss v2 renders full
+// fidelity, so the profile is what decides, not the rendered probe.
 func TestSelectionHighlightColor_NoColorFallback(t *testing.T) {
-	withColorProfile(t, termenv.Ascii, termenv.ANSI256)
+	withProfile(t, colorprofile.Ascii)
 	if got := selectionHighlightColor(); got != selectionBackgroundDarkColor {
 		t.Errorf("no-color profile should use the dark variant, got %v", got)
 	}
@@ -325,10 +327,18 @@ func TestSelectionHighlightColor_NoColorFallback(t *testing.T) {
 // TestSelectionHighlightColor_AnsiProfile verifies the primary path: under
 // an ANSI profile the probe carries a real background color.
 func TestSelectionHighlightColor_AnsiProfile(t *testing.T) {
-	withANSIColorProfile(t)
+	withProfile(t, colorprofile.ANSI256)
 	if got := selectionHighlightColor(); got == nil {
 		t.Error("ANSI profile should resolve a real background color")
 	}
+}
+
+// withProfile pins the detected terminal profile for the duration of t.
+func withProfile(t *testing.T, profile colorprofile.Profile) {
+	t.Helper()
+	prev := compat.Profile
+	compat.Profile = profile
+	t.Cleanup(func() { compat.Profile = prev })
 }
 
 // TestLastSelectableLine covers the three branches of the folded-pane

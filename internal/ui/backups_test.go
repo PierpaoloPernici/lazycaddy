@@ -300,7 +300,7 @@ func TestBackups_FooterUsesCommandPalette(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, rb)
 	m = resize(m, 80, 24)
 	view := m.View()
-	if !strings.Contains(view, "? commands") {
+	if !strings.Contains(stripANSI(view), "? commands") {
 		t.Errorf("footer missing the command-palette hint:\n%s", view)
 	}
 	if strings.Contains(view, "B backups") {

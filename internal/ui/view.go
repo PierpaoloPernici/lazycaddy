@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/runtime"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -320,7 +320,7 @@ func (m *Model) treePane(width, height int) string {
 			body.WriteString(row)
 		}
 	}
-	return focusedPaneStyle.Width(width).Height(height).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, width, height).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body.String())
 }
 
 // renderTreeRow renders one visible tree row: a fixed selector gutter first,
@@ -393,7 +393,7 @@ func (m *Model) sourcePane(srcW, paneH int) string {
 	// New header: two visual groups, left (identity) neutral, right
 	// (state/actions) with differentiated colors, kept on one row.
 	title := m.renderSourceHeader(contentW)
-	return paneStyle.Width(srcW).Height(paneH).Render(title + "\n" + content)
+	return boxStyleFor(paneStyle, srcW, paneH).Render(title + "\n" + content)
 }
 
 // syncSource keeps the source viewport sized to the pane and refreshes

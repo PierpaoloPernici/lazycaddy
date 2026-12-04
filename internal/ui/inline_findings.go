@@ -394,7 +394,7 @@ func (m *Model) inlineReviewView(width, height int) string {
 	body.WriteString(m.inlineAdvisoryBlock(bodyH))
 	body.WriteString("\n" + dimStyle.Render("CADDY VALIDATION") + "\n")
 	body.WriteString(m.inlineCaddyBlock(bodyH))
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(
 		title + "\n\n" + body.String(),
 	)
 }
