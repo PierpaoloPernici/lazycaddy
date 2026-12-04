@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // TestModelLogView_UnavailableWithoutSource verifies that pressing l
@@ -18,7 +18,7 @@ func TestModelLogView_UnavailableWithoutSource(t *testing.T) {
 	state := logStateFor(t)
 	m := newLoadedModel(t, fakeLoader{state: state}) // no log source
 	m = resize(m, 120, 30)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Errorf("expected nil cmd without a log source, got %v", cmd)
@@ -42,7 +42,7 @@ func TestModelLogView_OpenSeedsHistory(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("opening the log view must return a poll command")
@@ -53,7 +53,7 @@ func TestModelLogView_OpenSeedsHistory(t *testing.T) {
 	if len(m.logLines) != 2 {
 		t.Fatalf("logLines = %d, want 2 (seeded from history)", len(m.logLines))
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Logs · logs/access.log") {
 		t.Errorf("View missing the log pane title:\n%s", view)
 	}
@@ -75,13 +75,13 @@ func TestModelLogView_JournalUnitTitle(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("opening the log view must return a poll command")
 	}
-	if !strings.Contains(m.View(), "Logs · unit caddy.service") {
-		t.Errorf("View missing the journal unit title:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "Logs · unit caddy.service") {
+		t.Errorf("View missing the journal unit title:\n%s", m.View().Content)
 	}
 }
 
@@ -102,7 +102,7 @@ func TestModelLogView_JournalPollErrorKeepsBrowsing(t *testing.T) {
 	m = resize(m, 120, 30)
 
 	// Open the log view: the first poll surfaces the source error.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("opening the log view must return a poll command")
@@ -117,12 +117,12 @@ func TestModelLogView_JournalPollErrorKeepsBrowsing(t *testing.T) {
 	}
 
 	// Browsing still works: close the log view (Esc) and navigate the tree.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m = updated.(*Model)
 	if m.showLogs {
 		t.Error("showLogs = true after closing, want false")
 	}
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m = updated.(*Model)
 	if m.cursor != 1 {
 		t.Errorf("cursor = %d after navigating, want 1 (tree still navigable)", m.cursor)
@@ -140,7 +140,7 @@ func TestModelLogTail_AppendsAndReschedules(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
 	// A non-empty poll appends and reschedules.
@@ -173,10 +173,10 @@ func TestModelLogTail_PauseStopsPolling(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	m = updated.(*Model)
 	if !m.logPaused {
 		t.Fatal("logPaused = false after p, want true")
@@ -194,7 +194,7 @@ func TestModelLogTail_PauseStopsPolling(t *testing.T) {
 		t.Errorf("logLines = %d, want 1 (entries still appended while paused)", len(m.logLines))
 	}
 	// Resuming restarts the poll.
-	updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	updated, cmd = m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	m = updated.(*Model)
 	if m.logPaused {
 		t.Error("logPaused = true after second p, want false")
@@ -214,21 +214,21 @@ func TestModelLogTail_FollowToggle(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if !m.logFollow {
 		t.Fatal("logFollow = false on open, want true")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'f', Text: "f"})
 	if m.logFollow {
 		t.Error("logFollow = true after f, want false")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'f', Text: "f"})
 	if !m.logFollow {
 		t.Error("logFollow = false after second f, want true")
 	}
 	// Pressing up hands control back to the operator.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.logFollow {
 		t.Error("logFollow = true after up, want false")
 	}
@@ -247,12 +247,12 @@ func TestModelLogTail_EscCloses(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if !m.showLogs {
 		t.Fatal("log view not open")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m = updated.(*Model)
 	if m.showLogs {
 		t.Error("showLogs = true after Esc, want false")
@@ -279,7 +279,7 @@ func TestModelLogTail_ClearsStaleError(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
 	// A failing poll sets the error status line.
@@ -321,7 +321,7 @@ func TestModelLogTail_Bounded(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
 	feed := make([]logs.Entry, 0, logMaxLines+50)
@@ -346,8 +346,8 @@ func TestModelLogView_Footer(t *testing.T) {
 	// Without a log source the l key is absent.
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	if strings.Contains(stripANSI(m.View()), "l logs") {
-		t.Errorf("footer shows 'l logs' without a log source:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "l logs") {
+		t.Errorf("footer shows 'l logs' without a log source:\n%s", m.View().Content)
 	}
 	// The main footer stays navigation-only even with a log source.
 	src := app.LogSourceFunc{
@@ -356,15 +356,15 @@ func TestModelLogView_Footer(t *testing.T) {
 	}
 	m = newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	if strings.Contains(stripANSI(m.View()), "l logs") {
-		t.Errorf("footer should not list operational commands:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "l logs") {
+		t.Errorf("footer should not list operational commands:\n%s", m.View().Content)
 	}
 	// While the log view is open the footer is navigation-only like the
 	// homepage (operational keys via ?), so it fits at 80 columns.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 30)
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{"↑/↓ move", "Enter detail", "Esc close", "? commands"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("footer missing %q while the log view is open:\n%s", want, view)
@@ -392,13 +392,13 @@ func TestModelLogCursor_MovesAndReveals(t *testing.T) {
 	state := logStateFor(t)
 	m := newLoadedModel(t, fakeLoader{state: state}, seededLogSource(10))
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if m.logCursor != 9 {
 		t.Fatalf("logCursor = %d, want 9 (newest) on open", m.logCursor)
 	}
 	// Up turns follow off and moves the cursor.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.logFollow {
 		t.Error("logFollow = true after up, want false")
 	}
@@ -406,7 +406,7 @@ func TestModelLogCursor_MovesAndReveals(t *testing.T) {
 		t.Errorf("logCursor = %d after up, want 8", m.logCursor)
 	}
 	// Down moves back toward the newest.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.logCursor != 9 {
 		t.Errorf("logCursor = %d after down, want 9", m.logCursor)
 	}
@@ -418,7 +418,7 @@ func TestModelLogCursor_FollowKeepsNewest(t *testing.T) {
 	state := logStateFor(t)
 	m := newLoadedModel(t, fakeLoader{state: state}, seededLogSource(2))
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	updated, _ = m.Update(logTailMsg{Entries: []logs.Entry{logEntry("a"), logEntry("b")}})
 	m = updated.(*Model)
@@ -436,7 +436,7 @@ func TestModelLogCursor_AdjustsAfterTrim(t *testing.T) {
 	state := logStateFor(t)
 	m := newLoadedModel(t, fakeLoader{state: state}, seededLogSource(logMaxLines))
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if m.logCursor != logMaxLines-1 {
 		t.Fatalf("logCursor = %d, want %d on open", m.logCursor, logMaxLines-1)
@@ -456,7 +456,7 @@ func TestModelLogCursor_AdjustsAfterTrim(t *testing.T) {
 	}
 	// Turn follow off, then trim again: the cursor subtracts the dropped
 	// count so it keeps pointing at the same entry.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // follow off, cursor 998
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // follow off, cursor 998
 	if m.logFollow {
 		t.Fatal("logFollow = true after up, want false")
 	}
@@ -482,14 +482,14 @@ func TestModelLogDetail_EnterOpensEscCloses(t *testing.T) {
 	state := logStateFor(t)
 	m := newLoadedModel(t, fakeLoader{state: state}, seededLogSource(3))
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	// Move from index 2 (newest) to index 1.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.logCursor != 1 {
 		t.Fatalf("logCursor = %d, want 1", m.logCursor)
 	}
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if !m.logDetailOpen {
 		t.Fatal("logDetailOpen = false after Enter, want true")
@@ -498,7 +498,7 @@ func TestModelLogDetail_EnterOpensEscCloses(t *testing.T) {
 		t.Errorf("logDetailEntry.Raw = %q, want the selected entry %q", m.logDetailEntry.Raw, m.logLines[1].Raw)
 	}
 	// Esc closes the detail but keeps the log view open.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.logDetailOpen {
 		t.Error("logDetailOpen = true after Esc, want false")
 	}
@@ -506,7 +506,7 @@ func TestModelLogDetail_EnterOpensEscCloses(t *testing.T) {
 		t.Error("showLogs = false after Esc from detail, want true")
 	}
 	// Esc again closes the log view.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showLogs {
 		t.Error("showLogs = true after second Esc, want false")
 	}
@@ -528,14 +528,14 @@ func TestModelLogDetail_ShowsFullJSON(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if !m.logDetailOpen {
 		t.Fatal("detail modal not open")
 	}
-	view := m.View()
+	view := m.View().Content
 	visible := stripANSI(view)
 	if !strings.Contains(visible, `"request"`) || !strings.Contains(visible, "/api/config") {
 		t.Errorf("detail modal missing the full JSON:\n%s", visible)
@@ -592,15 +592,15 @@ func TestModelLogDetail_NonJSONEntry(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if !m.logDetailOpen {
 		t.Fatal("detail modal not open")
 	}
-	if !strings.Contains(stripANSI(m.View()), raw) {
-		t.Errorf("detail modal missing the raw line:\n%s", m.View())
+	if !strings.Contains(stripANSI(m.View().Content), raw) {
+		t.Errorf("detail modal missing the raw line:\n%s", m.View().Content)
 	}
 }
 
@@ -619,9 +619,9 @@ func TestModelLogView_CompactLines(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
-	visible := stripANSI(m.View())
+	visible := stripANSI(m.View().Content)
 	for _, want := range []string{"—", "GET", "/api/config", "200", "handled request"} {
 		if !strings.Contains(visible, want) {
 			t.Errorf("compact log view missing %q:\n%s", want, visible)
@@ -641,12 +641,11 @@ func TestModelLogView_QuitKeys(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
-	for _, key := range []tea.KeyType{tea.KeyRunes, tea.KeyCtrlC} {
-		msg := tea.KeyMsg{Type: key}
-		if key == tea.KeyRunes {
-			msg.Runes = []rune("q")
-		}
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
+	for _, msg := range []tea.KeyPressMsg{
+		{Code: 'q', Text: "q"},
+		{Code: 'c', Mod: tea.ModCtrl},
+	} {
 		updated, cmd := m.Update(msg)
 		m = updated.(*Model)
 		if cmd == nil {
@@ -657,11 +656,11 @@ func TestModelLogView_QuitKeys(t *testing.T) {
 	// The same keys quit from the log detail modal.
 	m.logLines = []logs.Entry{logEntry("handled request")}
 	m.logCursor = 0
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // open detail
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // open detail
 	if !m.logDetailOpen {
 		t.Fatal("log detail did not open on Enter")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Error("q in the log detail did not request quit")
@@ -677,10 +676,10 @@ func TestModelLogTail_PageKeysTurnFollowOff(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
-	m.View() // sizes the viewport
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
+	m.render() // sizes the viewport
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
 	if m.logFollow {
 		t.Error("PgUp left follow enabled")
 	}
@@ -692,7 +691,7 @@ func TestModelLogTail_PageKeysTurnFollowOff(t *testing.T) {
 	}
 
 	// PgDown moves the cursor towards the end and clamps there.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	if m.logCursor > len(m.logLines)-1 {
 		t.Errorf("logCursor = %d out of range after PgDown", m.logCursor)
 	}
@@ -706,15 +705,15 @@ func TestModelLogView_TitleStates(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
 
 	m.logPaused = true
-	if view := stripANSI(m.View()); !strings.Contains(view, "PAUSED") {
+	if view := stripANSI(m.View().Content); !strings.Contains(view, "PAUSED") {
 		t.Errorf("paused log view missing the PAUSED marker:\n%s", view)
 	}
 	m.logPaused = false
 	m.logErr = errors.New("journal poll failed")
-	if view := stripANSI(m.View()); !strings.Contains(view, "poll error") {
+	if view := stripANSI(m.View().Content); !strings.Contains(view, "poll error") {
 		t.Errorf("log view missing the poll-error marker:\n%s", view)
 	}
 }
@@ -727,7 +726,7 @@ func TestModelLogView_TinySizes(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
 
 	// Size clamps never panic and always render something.
 	for _, size := range []struct{ w, h int }{{1, 2}, {40, 2}, {0, 0}} {
@@ -747,8 +746,8 @@ func TestModelLogView_TinySizes(t *testing.T) {
 	m.logFollow = false
 	m.logViewport.SetYOffset(999)
 	m.syncLogViewport(60, 10)
-	if m.logViewport.YOffset > 0 {
-		t.Errorf("manual offset was not clamped into the restored position: %d", m.logViewport.YOffset)
+	if m.logViewport.YOffset() > 0 {
+		t.Errorf("manual offset was not clamped into the restored position: %d", m.logViewport.YOffset())
 	}
 }
 

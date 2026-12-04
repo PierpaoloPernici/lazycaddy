@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
@@ -25,13 +25,13 @@ func TestModelDiff_PerDocumentImportedFile(t *testing.T) {
 
 	// The tree rows are: root doc, site node, imported doc. Select the
 	// imported document.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 
 	// The file changed on disk after it was loaded, so the diff has real
 	// content.
 	fs["common.conf"] = "# changed on disk\n"
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("showDiff = false after D on an imported document")
 	}
@@ -41,7 +41,7 @@ func TestModelDiff_PerDocumentImportedFile(t *testing.T) {
 	if !strings.Contains(m.diffTitle, "common.conf") {
 		t.Errorf("diffTitle = %q, want the imported document path", m.diffTitle)
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "changed on disk") || !strings.Contains(view, "# v1") {
 		t.Errorf("diff body missing the in-memory vs on-disk change:\n%s", view)
 	}
@@ -60,7 +60,7 @@ func TestModelDiff_RootWithoutWorkingCopyFallsBackToOnDisk(t *testing.T) {
 
 	// The root changed on disk after load; no working copy exists.
 	fs["config/Caddyfile"] = "example.test {\n\trespond ok\n}\n"
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("showDiff = false, want the on-disk fallback diff")
 	}
@@ -79,10 +79,10 @@ func TestModelDiff_NoReaderImportedShowsHint(t *testing.T) {
 	loader := app.NewLoader(config.Settings{ConfigPath: "Caddyfile", ReadOnly: true}, fsReader(fs))
 	m := newLoadedModel(t, loader)
 	m = resize(m, 80, 24)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if m.showDiff {
 		t.Fatal("showDiff = true without a reader, want a hint")
 	}
@@ -142,32 +142,32 @@ func TestModelDiff_HunkNavigation(t *testing.T) {
 		t.Fatalf("initial diffHunkCursor = %d, want 0", m.diffHunkCursor)
 	}
 	// The current hunk (the first) is marked in the body.
-	if !strings.Contains(m.View(), "> @@ -1,1 +1,1 @@") {
-		t.Errorf("first hunk missing the current-hunk marker:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "> @@ -1,1 +1,1 @@") {
+		t.Errorf("first hunk missing the current-hunk marker:\n%s", m.View().Content)
 	}
 	// n → second hunk.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
-	if m.diffHunkCursor != 1 || m.diffViewport.YOffset != 13 {
-		t.Errorf("after first n: cursor=%d offset=%d, want 1/13", m.diffHunkCursor, m.diffViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	if m.diffHunkCursor != 1 || m.diffViewport.YOffset() != 13 {
+		t.Errorf("after first n: cursor=%d offset=%d, want 1/13", m.diffHunkCursor, m.diffViewport.YOffset())
 	}
 	// The marker moved to the second hunk.
-	if !strings.Contains(m.View(), "> @@ -13,1 +13,1 @@") {
-		t.Errorf("second hunk missing the current-hunk marker:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "> @@ -13,1 +13,1 @@") {
+		t.Errorf("second hunk missing the current-hunk marker:\n%s", m.View().Content)
 	}
 	// n → third hunk.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
-	if m.diffHunkCursor != 2 || m.diffViewport.YOffset != 24 {
-		t.Errorf("after second n: cursor=%d offset=%d, want 2/24", m.diffHunkCursor, m.diffViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	if m.diffHunkCursor != 2 || m.diffViewport.YOffset() != 24 {
+		t.Errorf("after second n: cursor=%d offset=%d, want 2/24", m.diffHunkCursor, m.diffViewport.YOffset())
 	}
 	// n wraps to the first hunk.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
-	if m.diffHunkCursor != 0 || m.diffViewport.YOffset != 2 {
-		t.Errorf("after wrap n: cursor=%d offset=%d, want 0/2", m.diffHunkCursor, m.diffViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	if m.diffHunkCursor != 0 || m.diffViewport.YOffset() != 2 {
+		t.Errorf("after wrap n: cursor=%d offset=%d, want 0/2", m.diffHunkCursor, m.diffViewport.YOffset())
 	}
 	// N wraps back to the last hunk.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("N")})
-	if m.diffHunkCursor != 2 || m.diffViewport.YOffset != 24 {
-		t.Errorf("after wrap N: cursor=%d offset=%d, want 2/24", m.diffHunkCursor, m.diffViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'N', Text: "N"})
+	if m.diffHunkCursor != 2 || m.diffViewport.YOffset() != 24 {
+		t.Errorf("after wrap N: cursor=%d offset=%d, want 2/24", m.diffHunkCursor, m.diffViewport.YOffset())
 	}
 }
 
@@ -190,7 +190,7 @@ func TestModelDiff_ChangeSummary(t *testing.T) {
 	m.diffTitle = "Diff · a"
 	m.showDiff = true
 	m.syncDiffContent()
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "2 hunk(s)") {
 		t.Errorf("view missing the hunk count:\n%s", view)
 	}
@@ -220,20 +220,20 @@ func TestModelDiff_HorizontalScroll(t *testing.T) {
 	if m.diffHOffset != 0 {
 		t.Fatalf("initial diffHOffset = %d, want 0", m.diffHOffset)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
 	if m.diffHOffset != 4 {
 		t.Fatalf("after l: diffHOffset = %d, want 4", m.diffHOffset)
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "…") {
 		t.Errorf("scrolled diff missing the truncated indicator:\n%s", view)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
 	if m.diffHOffset != 8 {
 		t.Fatalf("after second l: diffHOffset = %d, want 8", m.diffHOffset)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("h")})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("h")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'h', Text: "h"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'h', Text: "h"})
 	if m.diffHOffset != 0 {
 		t.Errorf("after h: diffHOffset = %d, want back to 0", m.diffHOffset)
 	}
@@ -248,10 +248,10 @@ func TestModelDiff_FooterHints(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("example.test {\n\trespond ok\n}\n")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 120, 30)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "n/N hunk") {
 		t.Errorf("diff footer missing the hunk keys:\n%s", view)
 	}

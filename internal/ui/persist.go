@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func pendingEditVerb(pe *pendingEdit) string {
@@ -89,7 +89,7 @@ func (m *Model) startSave() (tea.Model, tea.Cmd) {
 // is open. Enter confirms (closes the modal and starts the async
 // save); Esc and q cancel. Cancelling an editor edit also discards the
 // pending edit, since the operator declined to apply it.
-func (m *Model) updateSaveConfirmKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateSaveConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.closeSaveConfirm()
@@ -402,7 +402,7 @@ func (m *Model) startReload() (tea.Model, tea.Cmd) {
 // updateReloadConfirmKey handles keys when the reload-confirmation
 // modal is open. Enter confirms (closes the modal and starts the async
 // reload); Esc and q cancel.
-func (m *Model) updateReloadConfirmKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateReloadConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.closeReloadConfirm()
@@ -500,7 +500,7 @@ func (m *Model) saveConfirmView(width, height int) string {
 	body.WriteString("\n")
 	body.WriteString(dimStyle.Render("a backup is created before the file is replaced") + "\n")
 	body.WriteString(hint)
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 }
 
 // reloadConfirmView renders the centered reload-confirmation modal. It names
@@ -560,5 +560,5 @@ func (m *Model) reloadConfirmView(width, height int) string {
 	body := strings.Join(lines, "\n")
 	footer := renderFooterKeys("Enter reload · Esc cancel")
 	content := strings.Join([]string{header, separator, body, separator, footer}, "\n")
-	return commandPaletteStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(commandPaletteStyle, boxW-2, boxH-2).Render(content)
 }

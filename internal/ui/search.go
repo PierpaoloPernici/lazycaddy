@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // startSearch opens the read-only search modal. It is gated on a
@@ -42,11 +42,11 @@ func (m *Model) startSearch() (tea.Model, tea.Cmd) {
 // actual navigation keys move the result cursor, PgUp/PgDown page the
 // result viewport, Enter activates the result under the cursor, backspace
 // trims the query and Esc closes without side effects.
-func (m *Model) updateSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateSearchKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// An input buffer must always win over named-key navigation: a typed
 	// character is text, never a shortcut.
-	if msg.Type == tea.KeyRunes && len(msg.Runes) > 0 {
-		m.searchQuery = append(m.searchQuery, msg.Runes...)
+	if len(msg.Text) > 0 {
+		m.searchQuery = append(m.searchQuery, []rune(msg.Text)...)
 		m.recomputeSearch()
 		return m, nil
 	}
@@ -279,10 +279,10 @@ func nearestVisibleAncestor(doc *caddyfile.Document, target caddyfile.Node) *cad
 // revealSearchCursor scrolls the search viewport just enough so that the
 // row under searchCursor is visible, mirroring revealLogCursor.
 func (m *Model) revealSearchCursor() {
-	if m.searchCursor < m.searchViewport.YOffset {
+	if m.searchCursor < m.searchViewport.YOffset() {
 		m.searchViewport.SetYOffset(m.searchCursor)
-	} else if m.searchCursor >= m.searchViewport.YOffset+m.searchViewport.Height {
-		m.searchViewport.SetYOffset(m.searchCursor - m.searchViewport.Height + 1)
+	} else if m.searchCursor >= m.searchViewport.YOffset()+m.searchViewport.Height() {
+		m.searchViewport.SetYOffset(m.searchCursor - m.searchViewport.Height() + 1)
 	}
 }
 
@@ -335,7 +335,7 @@ func (m *Model) searchView(width, height int) string {
 	separator := dimStyle.Render(strings.Repeat("─", contentW))
 	footer := renderFooterKeys("↑/↓ navigate · PgUp/PgDown scroll · Enter open · Esc close")
 	content := strings.Join([]string{header, separator, m.searchViewport.View(), separator, footer}, "\n")
-	return commandPaletteStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(commandPaletteStyle, boxW-2, boxH-2).Render(content)
 }
 
 // syncSearchViewport sizes the search viewport and refreshes its content
@@ -352,8 +352,8 @@ func (m *Model) syncSearchViewport(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.searchViewport.Width = contentW
-	m.searchViewport.Height = contentH
+	m.searchViewport.SetWidth(contentW)
+	m.searchViewport.SetHeight(contentH)
 
 	var content strings.Builder
 	if len(m.searchResults) == 0 {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -16,17 +16,15 @@ import (
 )
 
 // renderWithANSIDiags renders through highlightSource with advisory findings
-// and authoritative caddy diagnostics, forcing ANSI output on.
+// and authoritative caddy diagnostics, downsampled to the ANSI-256 profile.
 func renderWithANSIDiags(src []byte, startLine, endLine int, findings []caddyfile.InlineFinding, diags []validator.Diagnostic) string {
-	defer ansiColorProfile()()
-	return highlightSource(src, startLine, endLine, findings, diags)
+	return ansi256(highlightSource(src, startLine, endLine, findings, diags))
 }
 
 // TestGutterBadges_StyledPerMarker verifies each gutter marker renders as a
 // background badge with its own style: amber hint, blue info, red error,
 // orange warning. The marker character stays distinct (never colour alone).
 func TestGutterBadges_StyledPerMarker(t *testing.T) {
-	withANSIColorProfile(t)
 	src := []byte("example.test {\n\thint line\n\tinfo line\n\terror line\n\twarn line\n}\n")
 	findings := []caddyfile.InlineFinding{
 		{StartLine: 2, Start: 1, End: 5, Severity: caddyfile.SeverityAdvisoryHint},
@@ -64,7 +62,6 @@ func TestGutterBadges_StyledPerMarker(t *testing.T) {
 // gutter width and the source text never shifts horizontally between marked
 // and unmarked lines.
 func TestGutterBadges_ConstantWidth(t *testing.T) {
-	withANSIColorProfile(t)
 	src := []byte("example.test {\n\tbogus x\n\trespond ok\n}\n")
 	diags := []validator.Diagnostic{
 		{Line: 2, Column: 1, Message: "boom", Severity: validator.SeverityError},
@@ -450,7 +447,7 @@ func TestCaddyDiagsForDoc(t *testing.T) {
 func TestSourcePaneCaddyDiagnosticsOverlay(t *testing.T) {
 	src := "example.test {\n\treverse_proxy @api localhost\n}\n"
 	m := matcherModel(t, src)
-	if strings.Contains(m.viewport.View(), "│E ") {
+	if strings.Contains(stripANSI(m.viewport.View()), "│E ") {
 		t.Fatal("no validate yet: source pane must not carry caddy markers")
 	}
 
@@ -458,9 +455,9 @@ func TestSourcePaneCaddyDiagnosticsOverlay(t *testing.T) {
 		{Path: "config/Caddyfile", Line: 2, Column: 16, Message: "unrecognized matcher name: @api", Severity: validator.SeverityError},
 	}
 	m.setInlineCaddyOutcome(1, true, m.sourceDoc.Source, "unrecognized matcher name: @api", details)
-	_ = m.View() // render: syncSource must rebuild the content without a selection change
+	_ = m.View().Content // render: syncSource must rebuild the content without a selection change
 
-	if !strings.Contains(m.viewport.View(), "2│E ") {
+	if !strings.Contains(stripANSI(m.viewport.View()), "2│E ") {
 		t.Errorf("source pane missing the 'E' marker after validate:\n%s", m.viewport.View())
 	}
 	if !strings.Contains(m.sourceTitle, "1 caddy error") {
@@ -470,7 +467,7 @@ func TestSourcePaneCaddyDiagnosticsOverlay(t *testing.T) {
 	// After the outcome is flagged stale (the source changed), a render
 	// drops the overlay and the count.
 	m.markInlineCaddyStaleIfNeeded(&caddyfile.Document{Path: "config/Caddyfile", Source: []byte("changed")})
-	_ = m.View()
+	_ = m.View().Content
 	if strings.Contains(m.viewport.View(), "│E ") {
 		t.Errorf("stale outcome must drop the 'E' marker:\n%s", m.viewport.View())
 	}
@@ -489,13 +486,13 @@ func TestSourcePaneCaddyDiagnosticsImportFiltered(t *testing.T) {
 	})
 	loader := app.NewLoader(config.Settings{ConfigPath: "config/Caddyfile", ReadOnly: true}, fs)
 	m := newLoadedModel(t, loader)
-	_ = m.View()
+	_ = m.View().Content
 
 	details := []validator.Diagnostic{
 		{Path: "config/snippets/common.caddy", Line: 1, Column: 1, Message: "boom in import", Severity: validator.SeverityError},
 	}
 	m.setInlineCaddyOutcome(1, true, m.sourceDoc.Source, "boom in import", details)
-	_ = m.View()
+	_ = m.View().Content
 
 	if strings.Contains(m.viewport.View(), "│E ") {
 		t.Errorf("an import's diagnostic must not annotate the root pane:\n%s", m.viewport.View())
@@ -541,7 +538,7 @@ func TestValidateFlow_PinsUnpositionedMatcherError(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 100, 30)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd == nil {
 		t.Fatal("v should return a validation command")
 	}
@@ -552,9 +549,9 @@ func TestValidateFlow_PinsUnpositionedMatcherError(t *testing.T) {
 	if m.sourceRevealLine != 2 {
 		t.Errorf("pinned error line not revealed, sourceRevealLine = %d", m.sourceRevealLine)
 	}
-	_ = m.View()
+	_ = m.View().Content
 
-	viewport := m.viewport.View()
+	viewport := stripANSI(m.viewport.View())
 	if !regexp.MustCompile(`2[│▎]E `).MatchString(viewport) {
 		t.Errorf("source pane missing the 'E' marker on the pinned line:\n%s", viewport)
 	}
@@ -579,7 +576,7 @@ func TestValidateFlowRevealsOverlayWithoutModal(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 100, 30)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd == nil {
 		t.Fatal("v should return a validation command")
 	}
@@ -590,8 +587,8 @@ func TestValidateFlowRevealsOverlayWithoutModal(t *testing.T) {
 	if m.sourceRevealLine != 2 {
 		t.Errorf("first error line not revealed, sourceRevealLine = %d", m.sourceRevealLine)
 	}
-	_ = m.View()
-	if !regexp.MustCompile(`2[│▎]E `).MatchString(m.viewport.View()) {
+	_ = m.View().Content
+	if !regexp.MustCompile(`2[│▎]E `).MatchString(stripANSI(m.viewport.View())) {
 		t.Errorf("source pane missing the 'E' marker:\n%s", m.viewport.View())
 	}
 }

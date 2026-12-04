@@ -35,7 +35,7 @@ import (
 	"os"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -256,11 +256,12 @@ func newRootCommand(settings *config.Settings, write *bool) *cobra.Command {
 // teaProgram constructs the Bubble Tea program for the TUI. It is a
 // package-level variable so tests can run the full command wiring
 // headlessly (no terminal) by replacing it with a program whose input and
-// output are in-memory; the production value uses the alt screen on the
-// real terminal and enables cell-motion mouse tracking so the source, log
-// and diff panes can create text selections.
+// output are in-memory. Bubble Tea v2 removed the program options that
+// requested the alternate screen and cell-motion mouse tracking: the model
+// declares both on the view it returns, so the source, log and diff panes can
+// create text selections without the program asking for them.
 var teaProgram = func(model tea.Model) *tea.Program {
-	return tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	return tea.NewProgram(model)
 }
 
 // resolvePaths applies v0.2 path discovery and sensible defaults to settings

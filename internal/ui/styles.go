@@ -4,11 +4,14 @@
 // or the Caddy runtime directly.
 package ui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/compat"
+)
 
 // Theme-aware styles: important state is never conveyed by color alone,
 // so labels like "RO" and error text are always printed explicitly.
-// Colors come from theme.go and use lipgloss.AdaptiveColor so they degrade
+// Colors come from theme.go and use compat.AdaptiveColor so they degrade
 // gracefully to ANSI-256, ANSI-16 or Ascii/NoColor profiles.
 var (
 	// brandStyle renders the application name and version in the header.
@@ -181,7 +184,7 @@ var (
 	// so the selected text keeps its syntax/log/diff colors and stays
 	// readable on both light and dark terminals.
 	selectionBackgroundStyle = lipgloss.NewStyle().
-					Background(lipgloss.AdaptiveColor{Light: "#d5ddf3", Dark: "#1f3b5c"})
+					Background(compat.AdaptiveColor{Light: lipgloss.Color("#d5ddf3"), Dark: lipgloss.Color("#1f3b5c")})
 
 	// diffAddStyle highlights lines added by the working copy (lines
 	// that start with '+') in the conventional unified-diff green.

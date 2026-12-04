@@ -2,11 +2,12 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/cellbuf"
 )
 
@@ -415,9 +416,9 @@ func (m *Model) closeCommandPalette() {
 	m.commandViewport.SetContent("")
 }
 
-func (m *Model) updateCommandPaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Type == tea.KeyRunes && len(msg.Runes) > 0 {
-		m.commandQuery = append(m.commandQuery, msg.Runes...)
+func (m *Model) updateCommandPaletteKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if len(msg.Text) > 0 {
+		m.commandQuery = append(m.commandQuery, []rune(msg.Text)...)
 		m.commandCursor = 0
 		return m, nil
 	}
@@ -553,14 +554,14 @@ func (m *Model) isCommandVisible(cmd uiCommand) bool {
 }
 
 func (m *Model) revealCommandCursor() {
-	if m.commandCursor < 0 || m.commandCursor >= len(m.commandLineOffsets) || m.commandViewport.Height < 1 {
+	if m.commandCursor < 0 || m.commandCursor >= len(m.commandLineOffsets) || m.commandViewport.Height() < 1 {
 		return
 	}
 	line := m.commandLineOffsets[m.commandCursor]
-	if line < m.commandViewport.YOffset {
+	if line < m.commandViewport.YOffset() {
 		m.commandViewport.SetYOffset(line)
-	} else if line >= m.commandViewport.YOffset+m.commandViewport.Height {
-		m.commandViewport.SetYOffset(line - m.commandViewport.Height + 1)
+	} else if line >= m.commandViewport.YOffset()+m.commandViewport.Height() {
+		m.commandViewport.SetYOffset(line - m.commandViewport.Height() + 1)
 	}
 }
 
@@ -620,7 +621,7 @@ func (m *Model) commandPaletteView(width, height int) string {
 	separator := commandPaletteSurfaceStyle.Width(contentW).Render(dimStyle.Render(strings.Repeat("─", contentW)))
 	footer := commandPaletteSurfaceStyle.Width(contentW).Render(renderFooterKeys("↑/↓ navigate · Enter run · Esc close"))
 	content := strings.Join([]string{header, separator, m.commandViewport.View(), separator, footer}, "\n")
-	return commandPaletteStyle.Width(boxW - 2).Height(boxH - 2).Render(content)
+	return boxStyleFor(commandPaletteStyle, boxW-2, boxH-2).Render(content)
 }
 
 func (m *Model) syncCommandViewport(width, height int, commands []uiCommand) {
@@ -631,8 +632,8 @@ func (m *Model) syncCommandViewport(width, height int, commands []uiCommand) {
 	if height < 1 {
 		height = 1
 	}
-	m.commandViewport.Width = contentW
-	m.commandViewport.Height = height
+	m.commandViewport.SetWidth(contentW)
+	m.commandViewport.SetHeight(height)
 	m.commandLineOffsets = make([]int, 0, len(commands))
 	var content strings.Builder
 	lineNo := 0
@@ -795,15 +796,23 @@ func fillPaletteCells(buffer *cellbuf.Buffer) {
 // renderLineOnSurface renders one full-width UI band after its nested text
 // styles have been applied. Applying the background at cell level prevents
 // foreground-only Lip Gloss styles from resetting it in the middle of a line.
-func renderLineOnSurface(text string, width int, background lipgloss.AdaptiveColor) string {
+func renderLineOnSurface(text string, width int, background color.Color) string {
 	if width < 1 {
 		width = 1
 	}
 	buffer := cellbuf.NewBuffer(width, 1)
 	cellbuf.SetContent(buffer, text)
 
+	// A nil background means the band carries no surface color. Lip Gloss v2
+	// resolves adaptive colors through color.Color, where a zero
+	// compat.AdaptiveColor holds nil members and panics on conversion, so
+	// "no background" is expressed by leaving the style unset.
+	surfaceStyle := lipgloss.NewStyle()
+	if background != nil {
+		surfaceStyle = surfaceStyle.Background(background)
+	}
 	backgroundBuffer := cellbuf.NewBuffer(1, 1)
-	cellbuf.SetContent(backgroundBuffer, lipgloss.NewStyle().Background(background).Render(" "))
+	cellbuf.SetContent(backgroundBuffer, surfaceStyle.Render(" "))
 	backgroundColor := backgroundBuffer.Cell(0, 0).Style.Bg
 	blank := &cellbuf.Cell{
 		Rune:  ' ',

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -14,17 +14,15 @@ import (
 )
 
 // renderWithANSIInline renders through highlightSource with advisory inline
-// findings and ANSI output forced on, restoring the terminal-agnostic profile.
+// findings, downsampled to the ANSI-256 profile the color assertions describe.
 func renderWithANSIInline(src []byte, findings []caddyfile.InlineFinding) string {
-	defer ansiColorProfile()()
-	return highlightSource(src, 0, 0, findings, nil)
+	return ansi256(highlightSource(src, 0, 0, findings, nil))
 }
 
 // renderWithANSIInlineSelected renders through highlightSource with inline
-// findings and an active selected-line range, forcing ANSI output.
+// findings and an active selected-line range, downsampled to ANSI-256.
 func renderWithANSIInlineSelected(src []byte, selStart, selEnd int, findings []caddyfile.InlineFinding) string {
-	defer ansiColorProfile()()
-	return highlightSource(src, selStart, selEnd, findings, nil)
+	return ansi256(highlightSource(src, selStart, selEnd, findings, nil))
 }
 
 func TestInlineStyleKeyFor(t *testing.T) {
@@ -227,7 +225,7 @@ func TestSyncInlineFindings_CachesAndRecomputes(t *testing.T) {
 func TestInlineReview_OpensAndNavigates(t *testing.T) {
 	src := "example.test {\n\treverse_proxy @api localhost\n\t@unused path /x/*\n}\n"
 	m := matcherModel(t, src)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if !m.showInlineReview {
 		t.Fatal("i should open the review view")
 	}
@@ -236,18 +234,18 @@ func TestInlineReview_OpensAndNavigates(t *testing.T) {
 	}
 
 	// The review renders both findings with hint/info labels.
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "hint") || !strings.Contains(view, "info") {
 		t.Errorf("review view missing severity labels:\n%s", view)
 	}
 
 	// Down moves the cursor onto the second finding.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.inlineReviewCursor != 1 {
 		t.Errorf("cursor = %d, want 1 after down", m.inlineReviewCursor)
 	}
 	// Enter reveals the selected line and closes the review.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.showInlineReview {
 		t.Error("Enter should close the review view")
 	}
@@ -256,8 +254,8 @@ func TestInlineReview_OpensAndNavigates(t *testing.T) {
 	}
 
 	// Reopen and Esc closes it.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showInlineReview {
 		t.Error("Esc should close the review view")
 	}
@@ -265,16 +263,16 @@ func TestInlineReview_OpensAndNavigates(t *testing.T) {
 
 func TestInlineReview_EmptyFindings(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\trespond ok\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if !m.showInlineReview {
 		t.Fatal("i should open the review even with no findings")
 	}
-	if !strings.Contains(stripANSI(m.View()), "no advisory findings") {
-		t.Errorf("review with no findings should say so:\n%s", m.View())
+	if !strings.Contains(stripANSI(m.View().Content), "no advisory findings") {
+		t.Errorf("review with no findings should say so:\n%s", m.View().Content)
 	}
 	// Up/down are safe no-ops with nothing to move over.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.showInlineReview {
 		t.Error("Enter on an empty review should close it")
 	}
@@ -282,13 +280,13 @@ func TestInlineReview_EmptyFindings(t *testing.T) {
 
 func TestInlineReview_V_LaunchesCaddyValidate(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\treverse_proxy @api localhost\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if !m.showInlineReview {
 		t.Fatal("i should open the review")
 	}
 	// v closes the review and runs the existing workflow. Without a formatter
 	// (no Caddy binary) it surfaces the disabled-reason status instead.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	rm := updated.(*Model)
 	if rm.showInlineReview {
 		t.Error("v should close the review view")
@@ -307,8 +305,8 @@ func TestInlineReview_V_ReusesExistingWorkflow(t *testing.T) {
 	// startFormatAndValidate path (open diagnostics on failure, etc.) and
 	// must not itself open the advisory review again.
 	m := matcherModel(t, "example.test {\n\treverse_proxy @api localhost\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	rm := updated.(*Model)
 	if rm.showInlineReview {
 		t.Error("v should close the review")
@@ -359,7 +357,7 @@ func TestInlineReview_CaddyRowsShowRelativePath(t *testing.T) {
 	})
 	loader := app.NewLoader(config.Settings{ConfigPath: "config/Caddyfile", ReadOnly: true}, fs)
 	m := newLoadedModel(t, loader)
-	_ = m.View()
+	_ = m.View().Content
 	m.inlineCaddy = &inlineCaddyState{
 		phase: "result", errors: 1, summary: "boom",
 		details: []validator.Diagnostic{{Path: "config/snippets/auth.caddy", Line: 1, Message: "boom"}},
@@ -405,7 +403,7 @@ func TestRevealCaddyDiagnostic_SwitchesToImportDoc(t *testing.T) {
 	})
 	loader := app.NewLoader(config.Settings{ConfigPath: "config/Caddyfile", ReadOnly: true}, fs)
 	m := newLoadedModel(t, loader)
-	_ = m.View()
+	_ = m.View().Content
 	d := validator.Diagnostic{Path: "config/snippets/auth.caddy", Line: 1, Message: "boom", Severity: validator.SeverityError}
 	if !m.revealCaddyDiagnostic(d) {
 		t.Fatal("diagnostic should resolve to the imported document")
@@ -433,11 +431,11 @@ func TestVFromReview_ReturnsToReviewWithRows(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte(src), diagnostics: diags, err: errors.New("caddy exit 1")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if !m.showInlineReview {
 		t.Fatal("i should open the review")
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m = keyPress(t, m, cmd())
 	if !m.showInlineReview {
 		t.Fatal("v from the review should return to the review")
@@ -445,7 +443,7 @@ func TestVFromReview_ReturnsToReviewWithRows(t *testing.T) {
 	if m.showDiagnostics {
 		t.Error("v from the review must not open the diagnostics modal")
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "E error") || !strings.Contains(view, "line 2") {
 		t.Errorf("review should list the caddy diagnostic with its line, got:\n%s", view)
 	}
@@ -488,28 +486,28 @@ func TestOpenCaddyReviewDetail_Guards(t *testing.T) {
 	}
 	// → on an advisory row: no-op.
 	m.inlineReviewCursor = 0
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	if updated.(*Model).showDiagnostics {
 		t.Error("right on an advisory row must be a no-op")
 	}
 	// nil caddy: no-op.
 	m.inlineCaddy = nil
 	m.inlineReviewCursor = 1
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	if updated.(*Model).showDiagnostics {
 		t.Error("right with nil caddy must be a no-op")
 	}
 	// phase != result: no-op.
 	m.inlineCaddy = &inlineCaddyState{phase: "stale", details: []validator.Diagnostic{{Line: 1}}}
 	m.inlineReviewCursor = 1
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	if updated.(*Model).showDiagnostics {
 		t.Error("right on a stale row must be a no-op")
 	}
 	// cursor beyond the details: no-op.
 	m.inlineCaddy = &inlineCaddyState{phase: "result", details: []validator.Diagnostic{{Line: 1}}}
 	m.inlineReviewCursor = 2 // beyond the single detail row
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	if updated.(*Model).showDiagnostics {
 		t.Error("right with an out-of-range cursor must be a no-op")
 	}
@@ -623,7 +621,6 @@ func TestInlineReviewLabel_Unknown(t *testing.T) {
 // TestInlineReviewLabel_UsesGutterBadges verifies the advisory markers in
 // the review use the same background badges as the source-pane gutter.
 func TestInlineReviewLabel_UsesGutterBadges(t *testing.T) {
-	withANSIColorProfile(t)
 	// Render the labels first, then resolve the badge SGRs: sgrOf restores
 	// the Ascii profile after each call.
 	hint := inlineReviewLabel(caddyfile.SeverityAdvisoryHint)
@@ -668,9 +665,9 @@ func TestInlineReview_Reveal_NoStructuralNode(t *testing.T) {
 
 func TestInlineReview_Up_AtTopIsNoop(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\treverse_proxy @api localhost\n\t@u path /u/*\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	m.inlineReviewCursor = 0
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // up at 0: no-op
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // up at 0: no-op
 	if m.inlineReviewCursor != 0 {
 		t.Errorf("cursor after up-at-top = %d, want 0", m.inlineReviewCursor)
 	}
@@ -692,7 +689,9 @@ func TestInlineReviewFooter_NotRun(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\trespond ok\n}\n")
 	m.showInlineReview = true
 	m.inlineCaddy = &inlineCaddyState{phase: "not run"}
-	block := m.inlineCaddyBlock(5)
+	// sgrOf downsamples to the profile the color assertions describe, so the
+	// block has to go through the same path.
+	block := ansi256(m.inlineCaddyBlock(5))
 	if !strings.Contains(stripANSI(block), "not run") {
 		t.Errorf("caddy block with no run = %q, want 'not run'", block)
 	}
@@ -700,20 +699,20 @@ func TestInlineReviewFooter_NotRun(t *testing.T) {
 
 func TestCommandPalette_ReviewInlineFindings(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\treverse_proxy @api localhost\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	// The palette is a scrollable catalog: scroll past the navigation and
 	// source sections to reach the validation rows.
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	}
-	if !strings.Contains(stripANSI(m.View()), "Review inline findings") {
-		t.Errorf("palette should list 'Review inline findings':\n%s", m.View())
+	if !strings.Contains(stripANSI(m.View().Content), "Review inline findings") {
+		t.Errorf("palette should list 'Review inline findings':\n%s", m.View().Content)
 	}
-	if strings.Contains(stripANSI(m.View()), "Toggle inline findings") {
+	if strings.Contains(stripANSI(m.View().Content), "Toggle inline findings") {
 		t.Errorf("palette must not list the old toggle name")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if !m.showInlineReview {
 		t.Error("i keybinding should open the review view")
 	}
@@ -772,17 +771,17 @@ func TestInlineReview_CaddyResultPersistsAcrossReopen(t *testing.T) {
 		details: []validator.Diagnostic{{Path: "config/Caddyfile", Line: 2, Message: "unrecognized matcher name: @phantom"}},
 		source:  m.sourceDoc.Source,
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if !m.showInlineReview {
 		t.Fatal("i should open the review")
 	}
 	// Close, then reopen: the outcome must still be there.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
 	if m.inlineCaddy == nil || m.inlineCaddy.phase != "result" || m.inlineCaddy.errors != 1 {
 		t.Errorf("caddy outcome lost across reopen: %+v", m.inlineCaddy)
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "unrecognized matcher name: @phantom") {
 		t.Errorf("review should show the caddy error summary on re-open:\n%s", view)
 	}
@@ -800,7 +799,7 @@ func TestInlineReview_EnterOnCaddyRowReveals(t *testing.T) {
 		details: []validator.Diagnostic{{Path: "config/Caddyfile", Line: 2, Message: "boom"}},
 		source:  m.sourceDoc.Source,
 	}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	rm := updated.(*Model)
 	if rm.showInlineReview {
 		t.Error("Enter on the Caddy row should leave the review view")
@@ -838,15 +837,15 @@ func TestInlineReview_NavigationToCaddyRow(t *testing.T) {
 	if got := m.inlineReviewRowCount(); got != 2 {
 		t.Fatalf("row count = %d, want 2", got)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.inlineReviewCursor != 1 {
 		t.Errorf("cursor after down = %d, want 1 (the Caddy row)", m.inlineReviewCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.inlineReviewCursor != 1 {
 		t.Errorf("cursor should clamp at the Caddy row, got %d", m.inlineReviewCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.inlineReviewCursor != 0 {
 		t.Errorf("cursor after up = %d, want 0", m.inlineReviewCursor)
 	}
@@ -892,7 +891,6 @@ func TestInlineCaddyBlock_States(t *testing.T) {
 // stays visually distinct and is not forced onto the advisory text (the Caddy
 // error keeps its own error color, separate from advisory hint/info).
 func TestInlineCaddyBlock_ErrorMarkerDistinct(t *testing.T) {
-	withANSIColorProfile(t)
 	m := matcherModel(t, "example.test {\n\trespond ok\n}\n")
 	m.inlineCaddy = &inlineCaddyState{
 		phase: "result", errors: 1, summary: "boom",
@@ -900,7 +898,9 @@ func TestInlineCaddyBlock_ErrorMarkerDistinct(t *testing.T) {
 	}
 	m.inlineFindings = nil
 	m.inlineReviewCursor = -1 // unselected row
-	block := m.inlineCaddyBlock(5)
+	// sgrOf downsamples to the profile the color assertions describe, so the
+	// block has to go through the same path.
+	block := ansi256(m.inlineCaddyBlock(5))
 	if !strings.Contains(block, sgrOf(errorStyle)) {
 		t.Errorf("caddy error block should carry the error style marker, got:\n%s", block)
 	}
@@ -919,7 +919,7 @@ func TestInlineReview_EnterOnStateRowCloses(t *testing.T) {
 	m.inlineCaddy.details = nil // no retained diagnostics
 	m.inlineReviewCursor = len(m.inlineFindings)
 	m.diagnostics = nil
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	rm := updated.(*Model)
 	if rm.showInlineReview {
 		t.Error("Enter on a state row should close the review")
@@ -970,7 +970,7 @@ func TestInlineReview_RightOpensDetailLeftReturns(t *testing.T) {
 	m.inlineReviewCursor = len(m.inlineFindings) + 1 // the second Caddy row
 
 	// → opens the detail for the selected diagnostic.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	m = updated.(*Model)
 	if !m.showDiagnostics || !m.showDetail {
 		t.Fatal("Right on a Caddy row should open the diagnostic detail")
@@ -986,7 +986,7 @@ func TestInlineReview_RightOpensDetailLeftReturns(t *testing.T) {
 	}
 
 	// ← from the detail returns directly to the review list.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyLeft})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
 	if !m.showInlineReview {
 		t.Error("Left from the detail should return to the review list")
 	}

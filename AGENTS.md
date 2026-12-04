@@ -215,6 +215,31 @@ without it every module opens its own pull request and the transitive set drifts
   rendering or terminal dependency as a feature change with its own review,
   and check the corresponding release notes first.
 
+### TUI stack module paths
+
+The Charm TUI stack is split across two module paths, and Dependabot reports
+against whichever path each module actually declares:
+
+- `charm.land/bubbletea/v2`, `charm.land/lipgloss/v2` and
+  `charm.land/bubbles/v2` — the vanity paths, and the only ones this module
+  imports. The matching `github.com/charmbracelet/bubbletea`, `.../lipgloss`
+  and `.../bubbles` majors are deprecated upstream, receive no further updates
+  and are no longer in `go.mod` at all; if one reappears after a dependency
+  bump, something pulled it back in and the import paths are worth checking.
+- `github.com/charmbracelet/x/ansi`, `x/cellbuf`, `x/term`, `colorprofile` and
+  `ultraviolet` — these have **not** moved. `charm.land/x/ansi` and
+  `charm.land/colorprofile` are not real module paths: the proxy resolves them
+  by falling back to the GitHub repositories, and `go get` rejects them because
+  the module declares its own path. Do not try to rename these imports.
+
+Because the three `charm.land` majors moved together and are coupled (Bubbles
+v2 requires Bubble Tea v2 and Lip Gloss v2), a major bump of any one of them is
+a stack change: verify with `make check` and `make test-race`, and check whether
+the rendered layout and the color output still hold. Lip Gloss v2 in particular
+moved color downsampling out of `Style.Render` into the writer and changed
+`Width`/`Height` from content size to total box size, so layout arithmetic that
+looked correct can silently stop aligning pane borders.
+
 ## Security & Configuration Tips
 
 Never log secrets or blindly expose command output. Keep UI code away from file writes and shell execution. Validate temporary files, back up before replacement, detect concurrent changes, and require confirmation for reloads or destructive actions. Use least privilege: browsing must work without elevation, missing capabilities must disable only affected actions, and the entire TUI must not require `root`. Any future elevation mechanism must be explicit, narrowly scoped and isolated behind a dedicated adapter.

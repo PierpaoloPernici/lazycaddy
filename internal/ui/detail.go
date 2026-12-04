@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // updateDetailKey handles keys when the diagnostics detail view is
@@ -13,7 +13,7 @@ import (
 // detail was opened from the inline review (→): there they return straight
 // to the review list. PgUp / PgDown and the arrow keys scroll the wrapped
 // message.
-func (m *Model) updateDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateDetailKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q", "left":
 		if m.inlineReviewReturn {
@@ -69,8 +69,8 @@ func (m *Model) syncDetailContent() {
 	if bodyH < 1 {
 		bodyH = 1
 	}
-	m.detailViewport.Width = bodyW
-	m.detailViewport.Height = bodyH
+	m.detailViewport.SetWidth(bodyW)
+	m.detailViewport.SetHeight(bodyH)
 	m.detailViewport.SetContent(m.buildDetailBody(bodyW))
 }
 
@@ -108,6 +108,24 @@ func (m *Model) buildDetailBody(bodyW int) string {
 // in View(). All pane/modal styles are copies of paneStyle with the same
 // border and padding, so paneStyle.GetVerticalFrameSize() is correct for
 // every renderer.
+// boxStyleFor returns style sized for a pane or modal whose visible size is
+// width by height.
+//
+// Lip Gloss v1 added the border on top of the requested size: Width(w) and
+// Height(h) produced a box of w+border by h+border, with padding inside the
+// requested area. v2 sizes the whole box, border and padding included, so the
+// border has to be added back to reproduce the same geometry. The content
+// area then matches too, because v2 subtracts the full frame from the total.
+//
+// Every pane and modal in this package is built through this helper, which
+// keeps the layout arithmetic expressed in visible rows and columns instead of
+// leaking the border size into every renderer.
+func boxStyleFor(style lipgloss.Style, width, height int) lipgloss.Style {
+	return style.
+		Width(width + style.GetHorizontalBorderSize()).
+		Height(height + style.GetVerticalBorderSize())
+}
+
 func (m *Model) paneContentH(height int) int {
 	width := m.width
 	if width == 0 {

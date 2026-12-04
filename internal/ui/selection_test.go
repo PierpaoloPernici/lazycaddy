@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
@@ -15,10 +15,12 @@ import (
 	"github.com/PierpaoloPernici/lazycaddy/internal/selection"
 )
 
-// mouseAt sends a mouse message through the model.
-func mouseAt(t *testing.T, m *Model, x, y int, action tea.MouseAction, button tea.MouseButton) *Model {
+// mouseAt sends a mouse message through the model. Bubble Tea v2 splits a
+// mouse event by type instead of carrying an action field, so callers build
+// the message they mean.
+func mouseAt(t *testing.T, m *Model, msg tea.MouseMsg) *Model {
 	t.Helper()
-	updated, _ := m.Update(tea.MouseMsg{X: x, Y: y, Action: action, Button: button})
+	updated, _ := m.Update(msg)
 	return updated.(*Model)
 }
 
@@ -26,7 +28,7 @@ func mouseAt(t *testing.T, m *Model, x, y int, action tea.MouseAction, button te
 // the updated model.
 func pressCopy(t *testing.T, m *Model) *Model {
 	t.Helper()
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	m = updated.(*Model)
 	if cmd == nil {
 		return m
@@ -45,7 +47,7 @@ func selectionSource(t *testing.T, src string, opts ...any) *Model {
 	})
 	m := newLoadedModel(t, fakeLoader{state: state}, opts...)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 	return m
 }
 
@@ -56,9 +58,9 @@ func TestMouseSelectionSourcePressDragRelease(t *testing.T) {
 
 	// Press on the first character of line 1, drag to byte 7 of line 1,
 	// release.
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 7, Y: geo.y})
 
 	if m.textSel.pane != textPaneSource {
 		t.Fatalf("selection pane = %d, want source", m.textSel.pane)
@@ -79,9 +81,9 @@ func TestMouseSelectionCopiesExactSourceBytes(t *testing.T) {
 	geo := m.sourcePaneGeometry()
 
 	// Select "example" (bytes 0..7) of line 1.
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 7, Y: geo.y})
 
 	m = pressCopy(t, m)
 	if !bytes.Equal(clip.content, []byte("example")) {
@@ -98,16 +100,11 @@ func TestRightClickCopiesActiveSourceSelection(t *testing.T) {
 	m := selectionSource(t, source, clip)
 	geo := m.sourcePaneGeometry()
 
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 7, Y: geo.y})
 
-	updated, cmd := m.Update(tea.MouseMsg{
-		X:      geo.x + 10,
-		Y:      geo.y,
-		Action: tea.MouseActionPress,
-		Button: tea.MouseButtonRight,
-	})
+	updated, cmd := m.Update(tea.MouseClickMsg{X: geo.x + 10, Y: geo.y, Button: tea.MouseRight})
 	if cmd == nil {
 		t.Fatal("right-click copy command is nil")
 	}
@@ -123,12 +120,7 @@ func TestRightClickWithoutSelectionDoesNothing(t *testing.T) {
 	m := selectionSource(t, source, clip)
 	geo := m.sourcePaneGeometry()
 
-	updated, cmd := m.Update(tea.MouseMsg{
-		X:      geo.x,
-		Y:      geo.y,
-		Action: tea.MouseActionPress,
-		Button: tea.MouseButtonRight,
-	})
+	updated, cmd := m.Update(tea.MouseClickMsg{X: geo.x, Y: geo.y, Button: tea.MouseRight})
 	if cmd != nil {
 		t.Fatal("right-click without selection returned a copy command")
 	}
@@ -144,9 +136,9 @@ func TestMouseSelectionMultiLineCopy(t *testing.T) {
 	geo := m.sourcePaneGeometry()
 
 	// Select from line 1 offset 3 to line 2 offset 10 ("mple.test {\n\trespond /").
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+10, geo.y+1, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+10, geo.y+1, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 10, Y: geo.y + 1, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 10, Y: geo.y + 1})
 
 	m = pressCopy(t, m)
 	want := "mple.test {\n\trespond /"
@@ -162,8 +154,8 @@ func TestMouseSelectionRejectedOutsideSourcePane(t *testing.T) {
 
 	// Seed a valid selection first so we can prove it is dropped when the
 	// press lands on a non-text region.
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneSource {
 		t.Fatal("seed selection failed")
 	}
@@ -183,7 +175,7 @@ func TestMouseSelectionRejectedOutsideSourcePane(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			mm := mouseAt(t, m, tc.x, tc.y, tea.MouseActionPress, tea.MouseButtonLeft)
+			mm := mouseAt(t, m, tea.MouseClickMsg{X: tc.x, Y: tc.y, Button: tea.MouseLeft})
 			if mm.textSel.pane != textPaneNone {
 				t.Errorf("press at (%d,%d) kept selection %s", tc.x, tc.y, mm.textSel.state.String())
 			}
@@ -199,9 +191,9 @@ func TestMouseSelectionConfinedToPane(t *testing.T) {
 
 	// Press in the source pane, then drag far beyond the pane into the
 	// tree. The cursor must clamp to the pane's content.
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, 0, m.height-1, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, 0, m.height-1, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: 0, Y: m.height - 1, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: 0, Y: m.height - 1})
 
 	if m.textSel.pane != textPaneSource {
 		t.Fatalf("selection pane = %d, want source after clamped drag", m.textSel.pane)
@@ -227,24 +219,24 @@ func TestSourceCoordinateMappingGutterAndScroll(t *testing.T) {
 
 	// The gutter occupies the first 7 content cells (including the reserved marker cell): a press there must
 	// not select.
-	before := mouseAt(t, m, geo.x+3, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	before := mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 3, Y: geo.y, Button: tea.MouseLeft})
 	if before.textSel.pane != textPaneNone {
 		t.Error("gutter press created a selection")
 	}
 
 	// Scroll the source viewport down by one page.
 	m = resize(m, 80, 24)
-	_ = m.View()
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+	_ = m.View().Content
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
 	m = updated.(*Model)
-	_ = m.View()
-	if m.viewport.YOffset == 0 {
+	_ = m.View().Content
+	if m.viewport.YOffset() == 0 {
 		t.Fatal("pgdown did not scroll the source viewport")
 	}
-	scroll := m.viewport.YOffset
+	scroll := m.viewport.YOffset()
 
 	// The first visible row now shows the scrolled line.
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
 	r, ok := m.textSel.state.Range()
 	if !ok || r.Start.Line != scroll || r.Start.Offset != 0 {
 		t.Errorf("press after scroll = %+v, want line %d offset 0", r.Start, scroll)
@@ -258,9 +250,9 @@ func TestSourceCoordinateMappingWideChars(t *testing.T) {
 	geo := m.sourcePaneGeometry()
 
 	// Content cell 2 is 本 (bytes 3..6); content cell 6 is 'a' (byte 9).
-	m = mouseAt(t, m, geo.x+7+2, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+6, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+6, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7 + 2, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 6, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 6, Y: geo.y})
 	r, ok := m.textSel.state.Range()
 	if !ok {
 		t.Fatal("no selection on wide-char line")
@@ -284,18 +276,18 @@ func TestLogSelectionCopiesPlainText(t *testing.T) {
 	clip := &fakeClipboard{}
 	m := newLoadedModel(t, fakeLoader{state: state}, src, clip)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.logPaneGeometry()
 	// Select from the first content cell of the first entry to the end of
 	// the second entry's line.
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
 	lineW := geo.width - 2
-	m = mouseAt(t, m, geo.x+2+lineW, geo.y+1, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2+lineW, geo.y+1, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 2 + lineW, Y: geo.y + 1, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 2 + lineW, Y: geo.y + 1})
 	if m.textSel.pane != textPaneLogs {
 		t.Fatalf("selection pane = %d, want logs", m.textSel.pane)
 	}
@@ -338,13 +330,13 @@ func TestDiffSelectionCopiesPlainBody(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.diffPaneGeometry()
 	// Select the whole first diff line.
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+4, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+4, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 4, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 4, Y: geo.y})
 	if m.textSel.pane != textPaneDiff {
 		t.Fatalf("selection pane = %d, want diff", m.textSel.pane)
 	}
@@ -371,16 +363,16 @@ func TestDiffSelectionCopiesAllLinesWithPrefixes(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.diffPaneGeometry()
 	p := m.diffTextPane()
 	// Select every diff line by dragging from the top-left to the end of
 	// the last line (the pane has no gutter, so col 0 is content).
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x, Y: geo.y, Button: tea.MouseLeft})
 	lastRow := len(p.Lines) - 1
-	m = mouseAt(t, m, geo.x+len(p.Lines[lastRow]), geo.y+lastRow, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+len(p.Lines[lastRow]), geo.y+lastRow, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + len(p.Lines[lastRow]), Y: geo.y + lastRow, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + len(p.Lines[lastRow]), Y: geo.y + lastRow})
 
 	m = pressCopy(t, m)
 	want := "--- x\n+++ y\n@@ -1,2 +1,2 @@\n a\n-b\n+c"
@@ -400,12 +392,12 @@ func TestCopyYPrefersActiveTextSelection(t *testing.T) {
 
 	// Move the tree cursor to the site node (so the fallback would copy
 	// the node range), then make a text selection.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m = updated.(*Model)
-	_ = m.View()
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	_ = m.View().Content
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 7, Y: geo.y})
 
 	m = pressCopy(t, m)
 	if !bytes.Equal(clip.content, []byte("example")) {
@@ -417,9 +409,9 @@ func TestCopyYFallsBackToNodeWhenNoTextSelection(t *testing.T) {
 	const source = "example.test {\n\trespond / \"hello\"\n}\n"
 	clip := &fakeClipboard{}
 	m := selectionSource(t, source, clip)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m = updated.(*Model)
-	_ = m.View()
+	_ = m.View().Content
 
 	m = pressCopy(t, m)
 	want := "example.test {\n\trespond / \"hello\"\n}\n"
@@ -434,7 +426,7 @@ func TestCopyYUnavailableWithoutSelectionOrSource(t *testing.T) {
 		return []byte("example.test {}\n"), nil
 	})
 	m := newLoadedModel(t, fakeLoader{state: state})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if cmd != nil {
 		t.Fatal("copy command non-nil without a clipboard backend")
 	}
@@ -449,9 +441,9 @@ func TestCopyYReportsBackendErrorForSelection(t *testing.T) {
 	clip := &fakeClipboard{err: errors.New("pipe broken")}
 	m := selectionSource(t, source, clip)
 	geo := m.sourcePaneGeometry()
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+4, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+4, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 4, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 4, Y: geo.y})
 
 	m = pressCopy(t, m)
 	if !strings.Contains(m.statusMessage, "copy failed") {
@@ -470,33 +462,33 @@ func TestSelectionClearedOnViewSwitch(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	// Select in the source pane.
 	geo := m.sourcePaneGeometry()
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneSource {
 		t.Fatal("seed source selection failed")
 	}
 
 	// Opening the log view is a view switch: the selection is dropped.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if m.textSel.pane != textPaneNone {
 		t.Error("source selection survived opening the log view")
 	}
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 	// Select in the log pane.
 	lgeo := m.logPaneGeometry()
-	m = mouseAt(t, m, lgeo.x+2, lgeo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, lgeo.x+2+3, lgeo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: lgeo.x + 2, Y: lgeo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: lgeo.x + 2 + 3, Y: lgeo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneLogs {
 		t.Fatal("seed log selection failed")
 	}
 	// Closing the log view drops it.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m = updated.(*Model)
 	if m.textSel.pane != textPaneNone {
 		t.Error("log selection survived closing the log view")
@@ -515,15 +507,15 @@ func TestSelectionClearedOnDiffClose(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.diffPaneGeometry()
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneDiff {
 		t.Fatal("seed diff selection failed")
 	}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m = updated.(*Model)
 	if m.textSel.pane != textPaneNone {
 		t.Error("diff selection survived closing the modal")
@@ -535,15 +527,15 @@ func TestSelectionClearedOnTreeNavigation(t *testing.T) {
 	m := selectionSource(t, source)
 	geo := m.sourcePaneGeometry()
 
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneSource {
 		t.Fatal("seed source selection failed")
 	}
 	// Moving the tree cursor rebuilds the source content.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	m = updated.(*Model)
-	_ = m.View()
+	_ = m.View().Content
 	if m.textSel.pane != textPaneNone {
 		t.Error("source selection survived tree navigation")
 	}
@@ -554,13 +546,13 @@ func TestSelectionClearedOnModalOpen(t *testing.T) {
 	m := selectionSource(t, source)
 	geo := m.sourcePaneGeometry()
 
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneSource {
 		t.Fatal("seed source selection failed")
 	}
 	// The command palette is an unrelated workflow.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: '?', Text: "?"})
 	m = updated.(*Model)
 	if m.textSel.pane != textPaneNone {
 		t.Error("source selection survived opening the command palette")
@@ -578,14 +570,14 @@ func TestLogSelectionClearedWhenEntriesArrive(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.logPaneGeometry()
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2+2, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 2 + 2, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneLogs {
 		t.Fatal("seed log selection failed")
 	}
@@ -610,15 +602,15 @@ func TestDiffSelectionClearedOnHorizontalScroll(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.diffPaneGeometry()
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneDiff {
 		t.Fatal("seed diff selection failed")
 	}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if m.textSel.pane != textPaneNone {
 		t.Error("diff selection survived horizontal scroll")
@@ -631,9 +623,9 @@ func TestKeyboardSelectionShiftArrows(t *testing.T) {
 	m := selectionSource(t, source, clip)
 
 	// shift+down twice selects lines 0-1 (bytes 0..16).
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyShiftDown})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift})
 	m = updated.(*Model)
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyShiftDown})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift})
 	m = updated.(*Model)
 
 	r, ok := m.textSel.state.Range()
@@ -659,10 +651,10 @@ func TestKeyboardSelectionShiftLeftRight(t *testing.T) {
 	// shift+right x4 then shift+left once: bytes 0..3.
 	mm := m
 	for i := 0; i < 4; i++ {
-		updated, _ := mm.Update(tea.KeyMsg{Type: tea.KeyShiftRight})
+		updated, _ := mm.Update(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModShift})
 		mm = updated.(*Model)
 	}
-	updated, _ := mm.Update(tea.KeyMsg{Type: tea.KeyShiftLeft})
+	updated, _ := mm.Update(tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModShift})
 	mm = updated.(*Model)
 	mm = pressCopy(t, mm)
 	if !bytes.Equal(clip.content, []byte("abc")) {
@@ -675,11 +667,11 @@ func TestSelectionRenderingPreservesText(t *testing.T) {
 	m := selectionSource(t, source)
 	geo := m.sourcePaneGeometry()
 
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+14, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+14, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 14, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 14, Y: geo.y})
 
-	view := m.View()
+	view := m.View().Content
 	plain := stripANSI(view)
 	for _, want := range []string{"example.test {", "respond /", "Caddyfile"} {
 		if !strings.Contains(plain, want) {
@@ -700,17 +692,17 @@ func TestLogSelectionRenderingPreservesEntries(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.logPaneGeometry()
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2+5, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2+5, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 2 + 5, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 2 + 5, Y: geo.y})
 
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "handled request") || !strings.Contains(view, "Logs ·") {
 		t.Errorf("log view lost content with selection:\n%s", view)
 	}
@@ -719,17 +711,17 @@ func TestLogSelectionRenderingPreservesEntries(t *testing.T) {
 func TestSourceTextPaneGeometry(t *testing.T) {
 	const source = "example.test {\n\trespond / \"hello\"\n}\n"
 	m := selectionSource(t, source)
-	_ = m.View()
+	_ = m.View().Content
 	p := m.sourceTextPane()
 
 	if p.GutterWidth != 7 {
 		t.Errorf("GutterWidth = %d, want 7", p.GutterWidth)
 	}
-	if p.Scroll != m.viewport.YOffset {
-		t.Errorf("Scroll = %d, want viewport YOffset %d", p.Scroll, m.viewport.YOffset)
+	if p.Scroll != m.viewport.YOffset() {
+		t.Errorf("Scroll = %d, want viewport YOffset %d", p.Scroll, m.viewport.YOffset())
 	}
-	if p.Height != m.viewport.Height {
-		t.Errorf("Height = %d, want viewport height %d", p.Height, m.viewport.Height)
+	if p.Height != m.viewport.Height() {
+		t.Errorf("Height = %d, want viewport height %d", p.Height, m.viewport.Height())
 	}
 	wantLines := []string{"example.test {", "\trespond / \"hello\"", "}", ""}
 	if len(p.Lines) != len(wantLines) {
@@ -753,10 +745,10 @@ func TestLogTextPanePlainLines(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	p := m.logTextPane()
 	if p.GutterWidth != 2 {
@@ -790,7 +782,7 @@ func TestDiffTextPaneLines(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	p := m.diffTextPane()
 	want := []string{"--- x", "+++ y", "@@ -1,2 +1,2 @@", " a", "-b", "+c"}
@@ -808,11 +800,11 @@ func TestMouseSelectionIgnoredWhileModalOpen(t *testing.T) {
 	const source = "example.test {\n}\n"
 	m := selectionSource(t, source)
 	// Open the command palette (an opaque overlay over the main panes).
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: '?', Text: "?"})
 	m = updated.(*Model)
 
 	geo := m.sourcePaneGeometry()
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneNone {
 		t.Error("mouse press through a modal created a selection")
 	}
@@ -826,13 +818,13 @@ func TestMousePressOnEmptyLogView(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.logPaneGeometry()
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneLogs {
 		t.Fatalf("empty log pane did not accept a selection (pane=%d)", m.textSel.pane)
 	}
@@ -844,14 +836,14 @@ func TestSourceSelectionSurvivesResize(t *testing.T) {
 	m := selectionSource(t, source, clip)
 	geo := m.sourcePaneGeometry()
 
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+7, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 7 + 7, Y: geo.y})
 
 	// A resize re-lays-out the panes but does not change the content: the
 	// selection (anchored in source bytes) stays valid.
 	m = resize(m, 100, 30)
-	_ = m.View()
+	_ = m.View().Content
 	m = pressCopy(t, m)
 	if !bytes.Equal(clip.content, []byte("example")) {
 		t.Errorf("copied after resize = %q, want %q", clip.content, "example")
@@ -863,15 +855,15 @@ func TestSelectionClearedOnSourceRefresh(t *testing.T) {
 	m := selectionSource(t, source)
 	geo := m.sourcePaneGeometry()
 
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneSource {
 		t.Fatal("seed source selection failed")
 	}
 	// A save sets sourceRefresh: the next render rebuilds the source
 	// content, which drops the selection anchored in the old bytes.
 	m.sourceRefresh = true
-	_ = m.View()
+	_ = m.View().Content
 	if m.textSel.pane != textPaneNone {
 		t.Error("source selection survived a content refresh")
 	}
@@ -912,9 +904,9 @@ func TestSelectionGutterDragClampsToLineStart(t *testing.T) {
 
 	// Press on the first character, drag far left into the gutter: the
 	// selection clamps to the line start.
-	m = mouseAt(t, m, geo.x+7+3, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7 + 3, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x, Y: geo.y})
 
 	m = pressCopy(t, m)
 	if !bytes.Equal(clip.content, []byte("exa")) {
@@ -933,16 +925,16 @@ func TestKeyboardSelectionInLogView(t *testing.T) {
 	clip := &fakeClipboard{}
 	m := newLoadedModel(t, fakeLoader{state: state}, src, clip)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	// shift+down twice selects both entries; y copies the two plain log
 	// lines.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyShiftDown})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift})
 	m = updated.(*Model)
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyShiftDown})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift})
 	m = updated.(*Model)
 	if m.textSel.pane != textPaneLogs {
 		t.Fatalf("keyboard selection pane = %d, want logs", m.textSel.pane)
@@ -973,12 +965,12 @@ func TestKeyboardSelectionInDiffModal(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	// The first diff line is "--- x". shift+right x4 selects its first
 	// four bytes.
 	for i := 0; i < 4; i++ {
-		updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyShiftRight})
+		updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModShift})
 		m = updated.(*Model)
 	}
 	m = pressCopy(t, m)
@@ -996,15 +988,15 @@ func TestCopyYWorksInLogView(t *testing.T) {
 	clip := &fakeClipboard{}
 	m := newLoadedModel(t, fakeLoader{state: state}, src, clip)
 	m = resize(m, 80, 24)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.logPaneGeometry()
-	m = mouseAt(t, m, geo.x+2, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2+70, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+2+70, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 2, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 2 + 70, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 2 + 70, Y: geo.y})
 
 	m = pressCopy(t, m)
 	if len(clip.content) == 0 {
@@ -1028,12 +1020,12 @@ func TestCopyYWorksInDiffModal(t *testing.T) {
 	}
 	m.showDiffModal(lines, "Diff · x")
 	m = resize(m, 80, 24)
-	_ = m.View()
+	_ = m.View().Content
 
 	geo := m.diffPaneGeometry()
-	m = mouseAt(t, m, geo.x, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+5, geo.y, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, geo.x+5, geo.y, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: geo.x + 5, Y: geo.y, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: geo.x + 5, Y: geo.y})
 
 	m = pressCopy(t, m)
 	if len(clip.content) == 0 {

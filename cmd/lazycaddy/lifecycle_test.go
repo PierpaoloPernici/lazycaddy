@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
 
 // errSentinelRun is the sentinel Run failure injected into runTUI for the
-// error-path test. bubbletea v1.3.10 has no message-to-error mechanism
-// (Run only fails on TTY/panic/kill paths), so the injected run function is
+// error-path test. Bubble Tea has no message-to-error mechanism (Run only
+// fails on TTY/panic/kill paths), so the injected run function is
 // the deterministic way to exercise the error path; the success path below
 // drives a real headless tea.Program.
 var errSentinelRun = errors.New("sentinel TUI failure")
@@ -26,7 +26,7 @@ type stubModel struct{ initCmd tea.Cmd }
 
 func (m stubModel) Init() tea.Cmd                       { return m.initCmd }
 func (m stubModel) Update(tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
-func (m stubModel) View() string                        { return "" }
+func (m stubModel) View() tea.View                      { return tea.NewView("") }
 
 // closingLogSource returns a LogSource whose Close is tracked through a
 // counter, so tests can assert the shutdown path closes it exactly once.
@@ -93,8 +93,8 @@ func (c *countingMonitor) Close() error {
 }
 
 // TestRunTUI_ClosesLogSourceOnError verifies the shutdown path still closes
-// the log source when Run fails. bubbletea v1.3.10 cannot make Run fail via
-// a model message, so the helper's run function is injected with a sentinel
+// the log source when Run fails. Bubble Tea cannot make Run fail via a model
+// message, so the helper's run function is injected with a sentinel
 // error (documented fallback).
 func TestRunTUI_ClosesLogSourceOnError(t *testing.T) {
 	src, closes := closingLogSource(nil)

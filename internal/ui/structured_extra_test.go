@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // --- structuredInput unit tests -------------------------------------------
@@ -17,84 +17,84 @@ import (
 func TestStructuredInputKeyHandling(t *testing.T) {
 	t.Run("inserts runes at the cursor", func(t *testing.T) {
 		var i structuredInput
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("ab")})
-		i.update(tea.KeyMsg{Type: tea.KeyLeft})
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("X")})
+		i.update(tea.KeyPressMsg{Code: 'a', Text: "ab"})
+		i.update(tea.KeyPressMsg{Code: tea.KeyLeft})
+		i.update(tea.KeyPressMsg{Code: 'X', Text: "X"})
 		if got := i.String(); got != "aXb" {
 			t.Errorf("String = %q, want aXb", got)
 		}
 	})
 	t.Run("ignores empty runes", func(t *testing.T) {
 		var i structuredInput
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: nil})
+		i.update(tea.KeyPressMsg{}) // no Text and no Code: nothing to insert
 		if got := i.String(); got != "" {
 			t.Errorf("empty runes mutated the input to %q", got)
 		}
 	})
 	t.Run("enforces the rune cap", func(t *testing.T) {
 		i := structuredInput{value: make([]rune, maxStructuredInputRunes), cursor: maxStructuredInputRunes}
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+		i.update(tea.KeyPressMsg{Code: 'x', Text: "x"})
 		if got := len(i.value); got != maxStructuredInputRunes {
 			t.Errorf("over-cap insert grew the input to %d runes", got)
 		}
 	})
 	t.Run("truncates overflowing pastes", func(t *testing.T) {
 		i := structuredInput{value: make([]rune, maxStructuredInputRunes-2), cursor: maxStructuredInputRunes - 2}
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("abc")})
+		i.update(tea.KeyPressMsg{Code: 'a', Text: "abc"})
 		if got := len(i.value); got != maxStructuredInputRunes {
 			t.Errorf("overflow paste = %d runes, want the cap", got)
 		}
 	})
 	t.Run("backspace, delete and arrows", func(t *testing.T) {
 		var i structuredInput
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("abc")})
-		i.update(tea.KeyMsg{Type: tea.KeyLeft})
-		i.update(tea.KeyMsg{Type: tea.KeyBackspace})
+		i.update(tea.KeyPressMsg{Code: 'a', Text: "abc"})
+		i.update(tea.KeyPressMsg{Code: tea.KeyLeft})
+		i.update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 		if got := i.String(); got != "ac" {
 			t.Errorf("backspace = %q, want ac", got)
 		}
-		i.update(tea.KeyMsg{Type: tea.KeyLeft})
-		i.update(tea.KeyMsg{Type: tea.KeyDelete})
+		i.update(tea.KeyPressMsg{Code: tea.KeyLeft})
+		i.update(tea.KeyPressMsg{Code: tea.KeyDelete})
 		if got := i.String(); got != "c" {
 			t.Errorf("delete = %q, want c", got)
 		}
 		// Guards: backspace at the start and delete at the end are no-ops.
-		i.update(tea.KeyMsg{Type: tea.KeyLeft})
-		i.update(tea.KeyMsg{Type: tea.KeyBackspace})
-		i.update(tea.KeyMsg{Type: tea.KeyEnd})
-		i.update(tea.KeyMsg{Type: tea.KeyDelete})
+		i.update(tea.KeyPressMsg{Code: tea.KeyLeft})
+		i.update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+		i.update(tea.KeyPressMsg{Code: tea.KeyEnd})
+		i.update(tea.KeyPressMsg{Code: tea.KeyDelete})
 		if got := i.String(); got != "c" {
 			t.Errorf("guard edits changed the input to %q", got)
 		}
 		// Arrow right moves toward the end of the input.
 		var j structuredInput
-		j.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("ab")})
-		j.update(tea.KeyMsg{Type: tea.KeyHome})
-		j.update(tea.KeyMsg{Type: tea.KeyRight})
+		j.update(tea.KeyPressMsg{Code: 'a', Text: "ab"})
+		j.update(tea.KeyPressMsg{Code: tea.KeyHome})
+		j.update(tea.KeyPressMsg{Code: tea.KeyRight})
 		if j.cursor != 1 {
 			t.Errorf("right cursor = %d, want 1", j.cursor)
 		}
-		j.update(tea.KeyMsg{Type: tea.KeyRight})
+		j.update(tea.KeyPressMsg{Code: tea.KeyRight})
 		if j.cursor != 2 {
 			t.Errorf("right at the end cursor = %d, want 2 (guard no-op)", j.cursor)
 		}
 	})
 	t.Run("home, ctrl+a, end and ctrl+e", func(t *testing.T) {
 		var i structuredInput
-		i.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("abcd")})
-		i.update(tea.KeyMsg{Type: tea.KeyHome})
+		i.update(tea.KeyPressMsg{Code: 'a', Text: "abcd"})
+		i.update(tea.KeyPressMsg{Code: tea.KeyHome})
 		if i.cursor != 0 {
 			t.Errorf("home cursor = %d, want 0", i.cursor)
 		}
-		i.update(tea.KeyMsg{Type: tea.KeyEnd})
+		i.update(tea.KeyPressMsg{Code: tea.KeyEnd})
 		if i.cursor != 4 {
 			t.Errorf("end cursor = %d, want 4", i.cursor)
 		}
-		i.update(tea.KeyMsg{Type: tea.KeyCtrlA})
+		i.update(tea.KeyPressMsg{Code: 'a', Mod: tea.ModCtrl})
 		if i.cursor != 0 {
 			t.Errorf("ctrl+a cursor = %d, want 0", i.cursor)
 		}
-		i.update(tea.KeyMsg{Type: tea.KeyCtrlE})
+		i.update(tea.KeyPressMsg{Code: 'e', Mod: tea.ModCtrl})
 		if i.cursor != 4 {
 			t.Errorf("ctrl+e cursor = %d, want 4", i.cursor)
 		}
@@ -178,7 +178,7 @@ func TestStructuredAddOnDocumentRowOffersCommentPlacement(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	if !m.showStructuredAdd {
 		t.Fatal("a on a document row must open the comment-placement picker")
 	}
@@ -196,10 +196,10 @@ func TestStructuredAddOnHandlerDirective(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\troute {\n\t\trespond ok\n\t}\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight}) // expand
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // route
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight}) // expand
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // route
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	if !m.showStructuredAdd || m.structuredAddParent.Name != "route" {
 		t.Fatalf("add on route = show:%v parent:%q, want the handler picker", m.showStructuredAdd, m.structuredAddParent.Name)
 	}
@@ -227,9 +227,9 @@ func TestReverseProxyEditRejectsStaleNode(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\treverse_proxy localhost:8080 {\n\t\theader_up Host {host}\n\t}\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight}) // expand
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // reverse_proxy
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight}) // expand
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // reverse_proxy
 	if !m.canEditDirectiveForm() {
 		t.Fatal("canEditDirectiveForm = false on the reverse_proxy node")
 	}
@@ -253,27 +253,27 @@ func TestStructuredAddPickerNavigationAndCancel(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	// Up at the top stays put; down moves.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.structuredAddCursor != 0 {
 		t.Errorf("up cursor = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.structuredAddCursor != 1 {
 		t.Errorf("down cursor = %d, want 1", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlK})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
 	if m.structuredAddCursor != 0 {
 		t.Errorf("ctrl+k cursor = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlJ})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl})
 	if m.structuredAddCursor != 1 {
 		t.Errorf("ctrl+j cursor = %d, want 1", m.structuredAddCursor)
 	}
 	// Esc cancels the whole add.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "add cancelled") {
 		t.Fatalf("esc state = show:%v msg:%q, want closed and cancelled", m.showStructuredAdd, m.statusMessage)
 	}
@@ -285,12 +285,12 @@ func TestStructuredAddPickerHelpWithEmptyFilter(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m.browser = app.BrowserFunc(func(context.Context, string) error { return nil })
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("zzzznope") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("help with an empty filter returned a browser command")
@@ -306,23 +306,23 @@ func TestStructuredAddPickerClampsCursorAfterFilter(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m.browser = app.BrowserFunc(func(context.Context, string) error { return nil })
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.structuredAddCursor != 2 {
 		t.Fatalf("cursor = %d, want 2", m.structuredAddCursor)
 	}
 	// Narrowing the filter clamps the cursor into range.
 	for _, r := range []rune("encode") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if m.structuredAddCursor != 0 {
 		t.Errorf("filtered cursor = %d, want clamped to 0", m.structuredAddCursor)
 	}
 	// Enter with the clamped cursor picks the single match and opens the
 	// encode form.
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if m.structuredAddMode != structuredAddForm || m.structuredAddName != "encode" {
 		t.Fatalf("enter state = mode:%v name:%q, want the encode form", m.structuredAddMode, m.structuredAddName)
@@ -342,13 +342,13 @@ func TestStructuredAddPickerHelpClampsCursor(t *testing.T) {
 		gotURL = url
 		return nil
 	})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	// A cursor beyond the filtered list is clamped to the last item
 	// before help opens. With the comment entry sorted alphabetically,
 	// the last item on a top-level block is a real directive (tls).
 	m.structuredAddCursor = 99
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("ctrl+h did not return a browser command")
@@ -365,14 +365,14 @@ func TestStructuredAddPickerEnterClampsCursor(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	// A cursor beyond the filtered list is clamped to the last item. With
 	// the comment entry sorted alphabetically, the last item on a
 	// top-level block is a real directive: Enter selects tls and opens
 	// the tls form.
 	m.structuredAddCursor = 99
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.structuredAddMode != structuredAddForm || m.structuredAddName != "tls" {
 		t.Fatalf("enter clamped to mode %v name %q, want the tls form", m.structuredAddMode, m.structuredAddName)
 	}
@@ -386,27 +386,27 @@ func TestStructuredAddEncodeFormFlow(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("encode") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // select encode → form
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // select encode → form
 	if m.structuredAddMode != structuredAddForm || m.structuredAddName != "encode" {
 		t.Fatalf("mode = %v name = %q, want the encode form", m.structuredAddMode, m.structuredAddName)
 	}
 	// The matcher field is first: move to formats and type gzip.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
 	if m.structuredAddFieldCursor != 1 {
 		t.Fatalf("field cursor = %v, want formats", m.structuredAddFieldCursor)
 	}
 	for _, r := range []rune("gzip") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if got := m.structuredAddFields[1].String(); got != "gzip" {
 		t.Fatalf("formats input = %q, want gzip", got)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("form submit did not return a validation command")
@@ -436,12 +436,12 @@ func TestStructuredAddArgsEscAndCtrlC(t *testing.T) {
 	m.structuredAddName = "encode"
 	m.showStructuredAdd = true
 	// Esc in the args mode returns to the picker.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.structuredAddMode != structuredAddPicker || m.structuredAddName != "" {
 		t.Fatalf("esc state = mode:%v name:%q, want back at the picker", m.structuredAddMode, m.structuredAddName)
 	}
 	// Esc in the picker closes everything.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "add cancelled") {
 		t.Fatalf("picker esc = show:%v msg:%q, want closed", m.showStructuredAdd, m.statusMessage)
 	}
@@ -450,7 +450,7 @@ func TestStructuredAddArgsEscAndCtrlC(t *testing.T) {
 	m.structuredAddMode = structuredAddArgs
 	m.structuredAddName = "encode"
 	m.showStructuredAdd = true
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "add cancelled") {
 		t.Fatalf("ctrl+c state = show:%v msg:%q, want closed", m.showStructuredAdd, m.statusMessage)
 	}
@@ -461,57 +461,57 @@ func TestStructuredReverseProxyFormNavigation(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("reverse_proxy") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.structuredAddMode != structuredAddForm {
 		t.Fatalf("mode = %v, want reverse_proxy form", m.structuredAddMode)
 	}
 	// Enter on the matcher field moves to upstreams.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyShiftTab})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	if m.structuredAddFieldCursor != 0 {
 		t.Fatalf("shift+tab field = %v, want matcher", m.structuredAddFieldCursor)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd != nil || m.structuredAddFieldCursor != 1 {
 		t.Fatalf("enter on matcher = cmd:%v field:%v, want move to upstreams", cmd != nil, m.structuredAddFieldCursor)
 	}
 	// Typing goes to the active field.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyShiftTab})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("@api")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '@', Text: "@api"})
 	if got := m.structuredAddFields[0].String(); got != "@api" {
 		t.Fatalf("matcher input = %q, want @api", got)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("localhost:8080")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "localhost:8080"})
 	if got := m.structuredAddFields[1].String(); got != "localhost:8080" {
 		t.Fatalf("upstreams input = %q, want localhost:8080", got)
 	}
 	// Esc returns to the picker; ctrl+c cancels.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.structuredAddMode != structuredAddPicker {
 		t.Fatalf("esc mode = %v, want picker", m.structuredAddMode)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "add cancelled") {
 		t.Fatalf("ctrl+c = show:%v msg:%q, want cancelled", m.showStructuredAdd, m.statusMessage)
 	}
 
 	// Reopen and cancel directly from the reverse_proxy form.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("reverse_proxy") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.structuredAddMode != structuredAddForm {
 		t.Fatalf("mode = %v, want reverse_proxy form", m.structuredAddMode)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "add cancelled") {
 		t.Fatalf("form ctrl+c = show:%v msg:%q, want cancelled", m.showStructuredAdd, m.statusMessage)
 	}
@@ -522,16 +522,16 @@ func TestStructuredReverseProxyRequiresUpstream(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("reverse_proxy") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	// The form starts on the matcher field: move to upstreams, then
 	// submit with an empty value.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("empty-upstream submit returned a validation command")
@@ -644,16 +644,16 @@ func TestStructuredAddValidationRejectedByErrorDiagnostics(t *testing.T) {
 	}
 	formatter := &fakeFormatter{diagnostics: diags}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("encode") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	// The encode form starts on the matcher field: move to formats and
 	// submit, which runs validation on the candidate.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("form submit did not return a validation command")
@@ -679,15 +679,15 @@ func TestStructuredAddValidationFailureAndWarnings(t *testing.T) {
 	t.Run("validator error", func(t *testing.T) {
 		formatter := &fakeFormatter{err: context.DeadlineExceeded}
 		m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 		for _, r := range []rune("encode") {
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 		// The form starts on the first field: move to the last field to submit.
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-		updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+		updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		updated, _ = updated.(*Model).Update(cmd())
 		m = updated.(*Model)
 		if m.pendingEdit != nil || !strings.Contains(m.statusMessage, "validation failed") {
@@ -701,15 +701,15 @@ func TestStructuredAddValidationFailureAndWarnings(t *testing.T) {
 		}
 		formatter := &fakeFormatter{diagnostics: warn}
 		m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 		for _, r := range []rune("encode") {
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 		// The form starts on the first field: move to the last field to submit.
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-		updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+		updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		updated, _ = updated.(*Model).Update(cmd())
 		m = updated.(*Model)
 		if m.pendingEdit != nil || !strings.Contains(m.statusMessage, "has warnings") {
@@ -724,15 +724,15 @@ func TestStructuredAddUsesFormattedOutput(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{formatted: []byte("formatted candidate\n")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("encode") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	// The form starts on the first field: move to the last field to submit.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ = updated.(*Model).Update(cmd())
 	m = updated.(*Model)
 	if m.pendingEdit == nil || string(m.pendingEdit.content) != "formatted candidate\n" {
@@ -781,8 +781,8 @@ func TestStructuredAddViewSmallTerminal(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, dims := range [][2]int{{30, 8}, {2, 5}, {80, 5}} {
 		view := stripANSI(m.structuredAddView(dims[0], dims[1]))
 		if view == "" {
@@ -796,10 +796,10 @@ func TestStructuredAddViewEmptyFilter(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("zzzznope") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	view := stripANSI(m.structuredAddView(80, 20))
 	if !strings.Contains(view, "no supported directives match this filter") {
@@ -819,30 +819,30 @@ func TestNewNodePickerNavigationAndCancel(t *testing.T) {
 		opened = true
 		return nil
 	})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
 	// Up at the top stays put; down moves; plain letters are ignored.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.structuredAddCursor != 0 {
 		t.Errorf("up cursor = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 	if m.structuredAddCursor != 0 || m.structuredAddInput.String() != "" {
 		t.Fatalf("letter key moved/typed: cursor=%d input=%q", m.structuredAddCursor, m.structuredAddInput.String())
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.structuredAddCursor != 1 {
 		t.Errorf("down cursor = %d, want 1", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlK})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
 	if m.structuredAddCursor != 0 {
 		t.Errorf("ctrl+k cursor = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlJ})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl})
 	if m.structuredAddCursor != 1 {
 		t.Errorf("ctrl+j cursor = %d, want 1", m.structuredAddCursor)
 	}
 	// Ctrl-H opens the Caddyfile help.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("new node ctrl+h did not return a help command")
@@ -853,7 +853,7 @@ func TestNewNodePickerNavigationAndCancel(t *testing.T) {
 		t.Fatal("new node help did not open the browser")
 	}
 	// Esc cancels.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "new node cancelled") {
 		t.Fatalf("esc = show:%v msg:%q, want cancelled", m.showStructuredAdd, m.statusMessage)
 	}
@@ -864,7 +864,7 @@ func TestNewNodeUnavailableInReadOnlyMode(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
 	if m.showStructuredAdd {
 		t.Fatal("new node opened in read-only mode")
 	}
@@ -878,10 +878,10 @@ func TestNewNodePickerOnHandlerDirective(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\thandle /api {\n\t\trespond ok\n\t}\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight}) // expand
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // handle
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight}) // expand
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // handle
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
 	if !m.showStructuredAdd || m.structuredAddNewTop {
 		t.Fatalf("new node on handler = show:%v top:%v, want nested creation", m.showStructuredAdd, m.structuredAddNewTop)
 	}
@@ -898,13 +898,13 @@ func TestNewNodeCreatesSnippetAndNamedRoute(t *testing.T) {
 	t.Run("snippet", func(t *testing.T) {
 		formatter := &fakeFormatter{}
 		m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // snippet
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // snippet
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 		for _, r := range []rune("head") {
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
-		updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		m = updated.(*Model)
 		if cmd == nil {
 			t.Fatal("snippet submit did not return a validation command")
@@ -919,14 +919,14 @@ func TestNewNodeCreatesSnippetAndNamedRoute(t *testing.T) {
 	t.Run("named route", func(t *testing.T) {
 		formatter := &fakeFormatter{}
 		m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // named route
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // named route
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 		for _, r := range []rune("api") {
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
-		updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		m = updated.(*Model)
 		if cmd == nil {
 			t.Fatal("named route submit did not return a validation command")
@@ -945,16 +945,16 @@ func TestNewNodeCreatesGlobalOptionsOnEmptyDocument(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // global options
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // global options
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	view := stripANSI(m.newNodeView(80, 20))
 	if !strings.Contains(view, "Creates an empty global options block") {
 		t.Fatalf("global options form view missing explanation:\n%s", view)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("global options submit did not return a validation command")
@@ -972,15 +972,15 @@ func TestNewNodeCreatesNestedHandlerWithArgs(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // handle
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // handle
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.structuredAddNewField != newNodeArgsField {
 		t.Fatalf("handler form starts at field %d, want args", m.structuredAddNewField)
 	}
 	for _, r := range []rune("/api") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if got := m.structuredAddNewArgs.String(); got != "/api" {
 		t.Fatalf("handler args = %q, want /api", got)
@@ -990,11 +990,11 @@ func TestNewNodeCreatesNestedHandlerWithArgs(t *testing.T) {
 		t.Fatalf("handler form view missing args prompt:\n%s", view)
 	}
 	// Tab keeps the single-field form on args.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
 	if m.structuredAddNewField != newNodeArgsField {
 		t.Fatalf("tab field = %d, want args", m.structuredAddNewField)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("nested handler submit did not return a validation command")
@@ -1012,23 +1012,23 @@ func TestNewNodeFormEscAndCtrlC(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m.browser = app.BrowserFunc(func(context.Context, string) error { return nil })
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site → form
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site → form
 	if m.structuredAddMode != structuredAddNewForm {
 		t.Fatalf("mode = %v, want form", m.structuredAddMode)
 	}
 	// Ctrl-H in the form opens help.
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH}); cmd == nil {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl}); cmd == nil {
 		t.Fatal("form ctrl+h did not return a help command")
 	}
 	// Esc returns to the picker.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.structuredAddMode != structuredAddNewPicker {
 		t.Fatalf("esc mode = %v, want picker", m.structuredAddMode)
 	}
 	// Re-enter the form and cancel with ctrl+c.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "new node cancelled") {
 		t.Fatalf("ctrl+c = show:%v msg:%q, want cancelled", m.showStructuredAdd, m.statusMessage)
 	}
@@ -1088,9 +1088,9 @@ func TestNewNodePickerEnterWithEmptyItems(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
 	m.structuredAddItems = nil
-	if _, cmd := m.updateNewNodePickerKey(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil {
+	if _, cmd := m.updateNewNodePickerKey(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd != nil {
 		t.Fatal("enter on an empty picker returned a command")
 	}
 	if m.structuredAddMode != structuredAddNewPicker {
@@ -1103,7 +1103,7 @@ func TestNewNodeViewSmallTerminal(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
 	for _, dims := range [][2]int{{30, 8}, {2, 5}, {80, 5}, {120, 30}} {
 		view := stripANSI(m.newNodeView(dims[0], dims[1]))
 		if view == "" {

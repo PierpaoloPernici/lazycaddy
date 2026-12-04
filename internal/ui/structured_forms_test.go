@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -158,7 +158,7 @@ func TestDirectiveFormEditFlow(t *testing.T) {
 			m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
 			m = resize(m, 120, 40)
 			m = selectDirective(t, m, tt.directive)
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+			m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 			if !m.showStructuredAdd || !m.structuredAddEditing {
 				t.Fatalf("form state = show:%v editing:%v, want open edit form", m.showStructuredAdd, m.structuredAddEditing)
 			}
@@ -202,12 +202,12 @@ func TestDirectiveFormAddViaPicker(t *testing.T) {
 	formatter := &fakeFormatter{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
 	m = resize(m, 120, 40)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("redir") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.structuredAddMode != structuredAddForm || m.structuredAddName != "redir" {
 		t.Fatalf("picker opened mode %v name %q, want the redir form", m.structuredAddMode, m.structuredAddName)
 	}
@@ -215,10 +215,10 @@ func TestDirectiveFormAddViaPicker(t *testing.T) {
 		t.Fatal("picker form unexpectedly opened in edit mode")
 	}
 	// matcher → to → status; move to the destination and type it.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/new")})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/new"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatalf("redir form submit returned no command (status=%q)", m.statusMessage)
@@ -243,16 +243,16 @@ func TestDirectiveFormRejectsEmptyInput(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 40)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("redir") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	// Submit with an empty destination.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("empty redir submit returned a validation command")
@@ -280,7 +280,7 @@ func TestDirectiveFormValidationFailureRejectsEdit(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 40)
 	m = selectDirective(t, m, "log")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	m.structuredAddFields[0] = structuredInput{value: []rune("audit")}
 	updated, cmd := m.submitStructuredForm()
 	m = updated.(*Model)
@@ -313,7 +313,7 @@ func TestDirectiveFormAmbiguousConstructRefuses(t *testing.T) {
 	if m.canEditDirectiveForm() {
 		t.Fatal("canEditDirectiveForm = true on an ambiguous header")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	if m.showStructuredAdd {
 		t.Fatal("form opened on an ambiguous construct")
 	}
@@ -334,7 +334,7 @@ func TestDirectiveFormReadOnlyGated(t *testing.T) {
 	if m.canEditDirectiveForm() {
 		t.Fatal("canEditDirectiveForm = true in read-only mode")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "directive form unavailable") {
 		t.Fatalf("read-only m = show:%v msg:%q, want unavailable", m.showStructuredAdd, m.statusMessage)
 	}
@@ -352,16 +352,16 @@ func TestDirectiveFormOnImportedDocument(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{}, fsReader(fs))
 	m = resize(m, 120, 40)
 	// Rows: root doc, site, imported doc, imported site, imported tls.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // common.conf
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight}) // expand imported doc
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // imported site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight}) // expand imported site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // imported tls
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // common.conf
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight}) // expand imported doc
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // imported site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight}) // expand imported site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // imported tls
 	if sel := m.selectedItem(); !sel.hasNode || sel.node.Name != "tls" {
 		t.Fatalf("expected the imported tls directive, got %q", sel.label)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	if !m.showStructuredAdd {
 		t.Fatal("form did not open on the imported directive")
 	}
@@ -394,7 +394,7 @@ func TestDirectiveFormAnchorLine(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 40)
 	m = selectDirective(t, m, "log")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	m.structuredAddFields[0] = structuredInput{value: []rune("audit")}
 	updated, cmd := m.submitStructuredForm()
 	m = updated.(*Model)
@@ -419,11 +419,11 @@ func TestDirectiveFormEscClosesEditForm(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 40)
 	m = selectDirective(t, m, "log")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	if !m.showStructuredAdd {
 		t.Fatal("form did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStructuredAdd {
 		t.Fatal("esc left the form open")
 	}
@@ -449,8 +449,8 @@ func TestDirectiveFormHelpOpensDocs(t *testing.T) {
 	})
 	m = resize(m, 120, 40)
 	m = selectDirective(t, m, "log")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("form help did not return a browser command")
@@ -521,15 +521,15 @@ func TestDirectiveFormFileServerBrowseAdd(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 40)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'a', Text: "a"})
 	for _, r := range []rune("file_server") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyTab}) // to the mode field
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("browse")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyTab}) // to the mode field
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'b', Text: "browse"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatalf("file_server submit returned no command (status=%q)", m.statusMessage)
@@ -720,10 +720,10 @@ func TestDirectiveFormKeyGuards(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 40)
 	m = selectDirective(t, m, "log")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'm', Text: "m"})
 	// An out-of-range cursor must not panic or edit a field.
 	m.structuredAddFieldCursor = 99
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 	if got := m.structuredAddFields[0].String(); got != "access" {
 		t.Fatalf("field 0 = %q, want the prefilled value untouched by an OOB cursor", got)
 	}

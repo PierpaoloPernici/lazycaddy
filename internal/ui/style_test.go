@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 func TestHeaderBadgeStylesUseThemeForegrounds(t *testing.T) {
@@ -31,10 +31,9 @@ func TestPersistentChromeSharesPaletteSurface(t *testing.T) {
 // sgrOf returns the first SGR escape sequence that style emits for a probe
 // character, so tests can assert against the current theme instead of magic
 // ANSI codes. It forces the same ANSI-256 profile used by the other render
-// helpers and restores the terminal-agnostic profile afterwards.
+// helpers by downsampling to the ANSI-256 profile.
 func sgrOf(style lipgloss.Style) string {
-	defer ansiColorProfile()()
-	seq := style.Render("x")
+	seq := ansi256(style.Render("x"))
 	i := strings.Index(seq, "\x1b[")
 	if i < 0 {
 		return ""

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
@@ -107,11 +107,11 @@ func TestRunCommand_Covers(t *testing.T) {
 
 func TestPalette_Toggle(t *testing.T) {
 	m := &Model{}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	if !m.showCommandPalette {
 		t.Error("palette should open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showCommandPalette {
 		t.Error("palette should close")
 	}

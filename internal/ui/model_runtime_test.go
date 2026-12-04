@@ -113,8 +113,8 @@ func TestModelRuntimeProbe_HeaderBadges(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
 	// Before the probe returns no runtime badge is rendered.
-	if strings.Contains(m.View(), " RUNNING ") || strings.Contains(m.View(), " STOPPED ") {
-		t.Errorf("runtime badge rendered before the probe returned:\n%s", m.View())
+	if strings.Contains(m.View().Content, " RUNNING ") || strings.Contains(m.View().Content, " STOPPED ") {
+		t.Errorf("runtime badge rendered before the probe returned:\n%s", m.View().Content)
 	}
 
 	// A running report renders the RUNNING badge and the version.
@@ -123,7 +123,7 @@ func TestModelRuntimeProbe_HeaderBadges(t *testing.T) {
 		Capabilities: runtime.Capabilities{Binary: true, Version: "v2.11.4"},
 	}})
 	m = updated.(*Model)
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, " RUNNING ") {
 		t.Errorf("View missing RUNNING badge:\n%s", view)
 	}
@@ -137,8 +137,8 @@ func TestModelRuntimeProbe_HeaderBadges(t *testing.T) {
 		Capabilities: runtime.Capabilities{Binary: true, Version: "v2.11.4"},
 	}})
 	m = updated.(*Model)
-	if !strings.Contains(m.View(), " STOPPED ") {
-		t.Errorf("View missing STOPPED badge:\n%s", m.View())
+	if !strings.Contains(m.View().Content, " STOPPED ") {
+		t.Errorf("View missing STOPPED badge:\n%s", m.View().Content)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestModelRuntimeProbe_UnknownHidesBadge(t *testing.T) {
 	m = resize(m, 120, 30)
 	updated, _ := m.Update(runtimeProbeResultMsg{Report: runtime.Report{Status: runtime.StatusUnknown}})
 	m = updated.(*Model)
-	view := m.View()
+	view := m.View().Content
 	if strings.Contains(view, " RUNNING ") || strings.Contains(view, " STOPPED ") || strings.Contains(view, " caddy v") {
 		t.Errorf("unknown probe rendered runtime state in the header:\n%s", view)
 	}

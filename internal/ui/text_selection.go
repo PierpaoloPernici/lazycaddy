@@ -3,9 +3,11 @@ package ui
 import (
 	"strings"
 
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"charm.land/lipgloss/v2/compat"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/cellbuf"
 
@@ -222,7 +224,7 @@ func (m *Model) sourceTextPane() *selection.Pane {
 		GutterWidth:  sourceGutterWidth(len(lines)),
 		Height:       geo.height,
 		ContentWidth: max(0, geo.width-sourceGutterWidth(len(lines))),
-		Scroll:       m.viewport.YOffset,
+		Scroll:       m.viewport.YOffset(),
 		CellWidth:    paneCellWidth,
 	}
 	if layout := m.foldLayoutFor(m.sourceDoc); layout != nil {
@@ -269,7 +271,7 @@ func (m *Model) logTextPane() *selection.Pane {
 		GutterWidth:  2,
 		Height:       geo.height,
 		ContentWidth: max(0, geo.width-2),
-		Scroll:       m.logViewport.YOffset,
+		Scroll:       m.logViewport.YOffset(),
 		CellWidth:    paneCellWidth,
 	}
 }
@@ -299,7 +301,7 @@ func (m *Model) diffTextPane() *selection.Pane {
 		GutterWidth:  0,
 		Height:       geo.height,
 		ContentWidth: geo.width,
-		Scroll:       m.diffViewport.YOffset,
+		Scroll:       m.diffViewport.YOffset(),
 		CellWidth:    paneCellWidth,
 	}
 }
@@ -374,7 +376,7 @@ func (m *Model) runtimeTextPane() *selection.Pane {
 		GutterWidth:  0,
 		Height:       geo.height,
 		ContentWidth: geo.width,
-		Scroll:       m.runtimeViewport.YOffset,
+		Scroll:       m.runtimeViewport.YOffset(),
 		CellWidth:    paneCellWidth,
 	}
 }
@@ -393,7 +395,7 @@ func (m *Model) tlsTextPane() *selection.Pane {
 		GutterWidth:  0,
 		Height:       geo.height,
 		ContentWidth: geo.width,
-		Scroll:       m.tlsViewport.YOffset,
+		Scroll:       m.tlsViewport.YOffset(),
 		CellWidth:    paneCellWidth,
 	}
 }
@@ -502,20 +504,28 @@ func (m *Model) showingMainPanes() bool {
 // existing selection owned by that pane; without an active selection it is
 // ignored. Wheel events and every non-text region remain inert so tree
 // navigation, modal behavior and keyboard navigation stay unchanged.
+// updateMouse handles the mouse events the text panes care about. Bubble Tea
+// v2 splits a mouse message by event type instead of carrying an Action field,
+// so a press, a drag and a release are distinct message types.
 func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonRight:
-		pane, _, ok := m.textPaneAt(msg.X, msg.Y)
-		if ok && pane == m.textSel.pane {
-			if _, selected := m.activeTextSelection(); selected {
-				return m.startCopy()
+	switch msg := msg.(type) {
+	case tea.MouseClickMsg:
+		switch msg.Button {
+		case tea.MouseRight:
+			pane, _, ok := m.textPaneAt(msg.X, msg.Y)
+			if ok && pane == m.textSel.pane {
+				if _, selected := m.activeTextSelection(); selected {
+					return m.startCopy()
+				}
 			}
+		case tea.MouseLeft:
+			m.mousePress(msg.X, msg.Y)
 		}
-	case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft:
-		m.mousePress(msg.X, msg.Y)
-	case msg.Action == tea.MouseActionMotion && msg.Button == tea.MouseButtonLeft:
-		m.mouseDrag(msg.X, msg.Y)
-	case msg.Action == tea.MouseActionRelease && msg.Button == tea.MouseButtonNone:
+	case tea.MouseMotionMsg:
+		if msg.Button == tea.MouseLeft {
+			m.mouseDrag(msg.X, msg.Y)
+		}
+	case tea.MouseReleaseMsg:
 		m.mouseRelease(msg.X, msg.Y)
 	}
 	return m, nil
@@ -633,7 +643,7 @@ func (m *Model) mousePress(x, y int) {
 	}
 	if pane == textPaneSource {
 		if row := m.foldRowAtPanePoint(geo, x, y); row >= 0 {
-			m.openFoldAtRow(m.viewport.YOffset + row)
+			m.openFoldAtRow(m.viewport.YOffset() + row)
 			m.clearTextSelection()
 			return
 		}
@@ -663,7 +673,7 @@ func (m *Model) foldRowAtPanePoint(geo textPaneGeometry, x, y int) int {
 	if layout == nil {
 		return -1
 	}
-	row := m.viewport.YOffset + y
+	row := m.viewport.YOffset() + y
 	if row < 0 || row >= len(layout.Rows) || layout.Rows[row] != 0 {
 		return -1
 	}
@@ -803,16 +813,16 @@ func (m *Model) revealTextCursor(pane textSelectionPane, line int) {
 	default:
 		return
 	}
-	if line < vp.YOffset {
+	if line < vp.YOffset() {
 		vp.SetYOffset(line)
-	} else if line >= vp.YOffset+vp.Height {
-		vp.SetYOffset(line - vp.Height + 1)
+	} else if line >= vp.YOffset()+vp.Height() {
+		vp.SetYOffset(line - vp.Height() + 1)
 	}
 }
 
 // shiftSelectionDelta maps a shift+arrow key to its (line, byte) cursor
 // delta.
-func shiftSelectionDelta(msg tea.KeyMsg) (dx, dy int, ok bool) {
+func shiftSelectionDelta(msg tea.KeyPressMsg) (dx, dy int, ok bool) {
 	switch msg.String() {
 	case "shift+up":
 		return 0, -1, true
@@ -860,17 +870,36 @@ func renderSelectionOverlay(text string, width, height int, spans []selection.Ce
 // color cellbuf expects. The primary path renders a probe cell through the
 // selectionBackgroundStyle, so the highlight degrades with the terminal's
 // color profile exactly like the rest of the app (mirroring the palette
-// overlay technique in fillPaletteCells). Under a NoColor profile the
-// probe carries no background, so the dark variant is used directly to
-// keep the highlight deterministic (and testable) instead of silently
-// disappearing.
+// overlay technique in fillPaletteCells).
+//
+// Lip Gloss v2 renders full fidelity and downsamples when writing, so the
+// probe always carries a background and can no longer reveal a monochrome
+// terminal. The profile is therefore consulted directly: under a monochrome
+// profile the dark variant is used, keeping the highlight deterministic
+// (and testable) instead of silently disappearing.
 func selectionHighlightColor() ansi.Color {
+	if !colorProfileHasColor() {
+		return selectionBackgroundDarkColor
+	}
 	probe := cellbuf.NewBuffer(1, 1)
 	cellbuf.SetContent(probe, selectionBackgroundStyle.Render(" "))
 	if cell := probe.Cell(0, 0); cell != nil && cell.Style.Bg != nil {
 		return cell.Style.Bg
 	}
 	return selectionBackgroundDarkColor
+}
+
+// colorProfileHasColor reports whether the detected terminal profile can
+// show colors at all. NO_COLOR and a non-terminal output both land here,
+// which is exactly the case the selection highlight has to stay visible
+// for.
+func colorProfileHasColor() bool {
+	switch compat.Profile {
+	case colorprofile.Ascii, colorprofile.NoTTY:
+		return false
+	default:
+		return true
+	}
 }
 
 // selectionBackgroundDarkColor is the dark variant of the selection

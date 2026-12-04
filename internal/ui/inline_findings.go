@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // inlineCaddyState captures the last authoritative caddy validate outcome for
@@ -162,7 +162,7 @@ func (m *Model) caddyReviewRowCount() int {
 }
 
 // updateInlineReviewKey handles keys while the review view is open.
-func (m *Model) updateInlineReviewKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateInlineReviewKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q", "i":
 		m.closeInlineReview()
@@ -377,7 +377,7 @@ func (m *Model) revealInlineFinding() {
 // document source) and does not reuse the temporary status strip for the main
 // summary.
 func (m *Model) inlineReviewView(width, height int) string {
-	paneContentW := width - paneStyle.GetVerticalFrameSize()
+	paneContentW := width - paneStyle.GetHorizontalBorderSize()
 	if paneContentW < 1 {
 		paneContentW = 1
 	}
@@ -394,7 +394,7 @@ func (m *Model) inlineReviewView(width, height int) string {
 	body.WriteString(m.inlineAdvisoryBlock(bodyH))
 	body.WriteString("\n" + dimStyle.Render("CADDY VALIDATION") + "\n")
 	body.WriteString(m.inlineCaddyBlock(bodyH))
-	return focusedPaneStyle.Width(paneContentW).Height(height).Render(
+	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(
 		title + "\n\n" + body.String(),
 	)
 }

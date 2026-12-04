@@ -3,8 +3,8 @@ package ui
 import (
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 const (
@@ -79,14 +79,14 @@ func (m *Model) startNewNode() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateNewNodeKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNewNodeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.structuredAddMode == structuredAddNewPicker {
 		return m.updateNewNodePickerKey(msg)
 	}
 	return m.updateNewNodeFormKey(msg)
 }
 
-func (m *Model) updateNewNodePickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNewNodePickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		m.closeStructuredAdd()
@@ -144,7 +144,7 @@ func newNodeFirstField(kind caddyfile.Kind) int {
 	return newNodeNameField
 }
 
-func (m *Model) updateNewNodeFormKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNewNodeFormKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.structuredAddMode = structuredAddNewPicker
@@ -245,7 +245,7 @@ func (m *Model) newNodeView(width, height int) string {
 			body.WriteString(truncateToWidth(prefix+label, contentW) + "\n")
 		}
 		title := truncateToWidth("New node · ↑/↓ choose · Ctrl-H help · Enter select · Esc cancel", contentW)
-		return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(activeTitleStyle.Render(title) + "\n" + body.String())
+		return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(activeTitleStyle.Render(title) + "\n" + body.String())
 	}
 
 	label := "name> "
@@ -262,7 +262,7 @@ func (m *Model) newNodeView(width, height int) string {
 	}
 	body += dimStyle.Render("Enter create · Ctrl-H help · Esc back")
 	title := "New " + m.structuredAddName + " · Esc cancel"
-	return focusedPaneStyle.Width(boxW - 2).Height(boxH - 2).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body)
+	return boxStyleFor(focusedPaneStyle, boxW-2, boxH-2).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body)
 }
 
 func (m *Model) newNodeTarget() string {

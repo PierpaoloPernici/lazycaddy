@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // TestDeleteKey_DisabledOnDocumentRow verifies that d on a document row is
@@ -26,7 +26,7 @@ func TestDeleteKey_DisabledOnDocumentRow(t *testing.T) {
 	if m.selectedItem().hasNode {
 		t.Fatal("precondition: the document row must be selected")
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if cmd != nil {
 		t.Errorf("d on a document row returned a command, want none")
 	}
@@ -60,7 +60,7 @@ func TestDelete_ImportDirectiveRejected(t *testing.T) {
 		{key: itemKey(m.state.Graph.Root, &importNode), label: "import sites/a.caddy", depth: 1, doc: m.state.Graph.Root, node: importNode, hasNode: true},
 	}
 	m.cursor = 1
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if cmd != nil {
 		t.Errorf("d on an import directive returned a command, want none")
 	}
@@ -84,13 +84,13 @@ func TestDelete_ValidShowsDiffAndSaves(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 	if !m.selectedItem().hasNode || m.selectedItem().node.Name != "b.example.test" {
 		t.Fatalf("precondition: b.example.test node must be selected")
 	}
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if cmd == nil {
 		t.Fatal("d must return a command")
 	}
@@ -113,8 +113,8 @@ func TestDelete_ValidShowsDiffAndSaves(t *testing.T) {
 		t.Fatal("pendingDelete not set")
 	}
 	// The diff footer advertises the delete confirmation.
-	if !strings.Contains(stripANSI(m.View()), "Enter delete") {
-		t.Errorf("delete diff footer missing 'Enter delete':\n%s", m.View())
+	if !strings.Contains(stripANSI(m.View().Content), "Enter delete") {
+		t.Errorf("delete diff footer missing 'Enter delete':\n%s", m.View().Content)
 	}
 	expected, err := caddyfile.Patch([]byte(src), state.Graph.Root.Nodes[1].Range, []byte{})
 	if err != nil {
@@ -122,7 +122,7 @@ func TestDelete_ValidShowsDiffAndSaves(t *testing.T) {
 	}
 
 	// Enter saves the deletion through the normal pipeline.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the delete diff must return a command")
@@ -153,9 +153,9 @@ func TestDelete_PreservesCommentsOutsideNode(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test node
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	msg := cmd()
 	vmsg := msg.(deleteValidatedMsg)
 	m.Update(vmsg)
@@ -166,7 +166,7 @@ func TestDelete_PreservesCommentsOutsideNode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Patch: %v", err)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter must return the save command")
@@ -195,10 +195,10 @@ func TestDelete_InvalidShowsDiagnostics(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	msg := cmd()
 	vmsg := msg.(deleteValidatedMsg)
 	m.Update(vmsg)
@@ -227,16 +227,16 @@ func TestDelete_EscCancels(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	msg := cmd()
 	m.Update(msg.(deleteValidatedMsg))
 	if !m.showDiff {
 		t.Fatal("delete diff not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showDiff {
 		t.Error("showDiff = true after Esc, want false")
 	}
@@ -265,20 +265,20 @@ func TestDelete_ImportedNode(t *testing.T) {
 	m := newLoadedModel(t, loader, formatter, saver)
 	m = resize(m, 120, 30)
 	// items: root doc, a.caddy doc, a.example.test, b.example.test.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy doc
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy doc
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 	if !m.selectedItem().hasNode || m.selectedItem().node.Name != "b.example.test" {
 		t.Fatalf("precondition: b.example.test of the imported file must be selected")
 	}
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	msg := cmd()
 	m.Update(msg.(deleteValidatedMsg))
 	if !m.showDiff {
 		t.Fatal("delete diff not open")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter must return the save command")
@@ -321,13 +321,13 @@ func TestDelete_AfterSaveTreeRebuilt(t *testing.T) {
 	if before != 3 {
 		t.Fatalf("items = %d before delete, want 3", before)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	msg := cmd()
 	m.Update(msg.(deleteValidatedMsg))
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	resMsg := cmd()
 	res, ok := resMsg.(saveResultMsg)
@@ -344,7 +344,7 @@ func TestDelete_AfterSaveTreeRebuilt(t *testing.T) {
 	if sel == nil || sel.hasNode || sel.doc == nil || sel.doc.Path != "config/Caddyfile" {
 		t.Errorf("selection = %+v, want the stable document row after delete", sel)
 	}
-	m.View()
+	m.render()
 	if strings.Contains(stripANSI(m.viewport.View()), "b.example.test") {
 		t.Errorf("source pane still shows the deleted node:\n%s", m.viewport.View())
 	}
@@ -361,13 +361,13 @@ func TestDelete_FooterShowsKey(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
 	// The document row exposes only navigation and the palette.
-	if strings.Contains(stripANSI(m.View()), "d delete") || !strings.Contains(stripANSI(m.View()), "? commands") {
-		t.Errorf("footer should stay navigation-only:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "d delete") || !strings.Contains(stripANSI(m.View().Content), "? commands") {
+		t.Errorf("footer should stay navigation-only:\n%s", m.View().Content)
 	}
 	// On a node row it remains compact as well.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	if strings.Contains(stripANSI(m.View()), "d delete") {
-		t.Errorf("footer should not list delete on a node row:\n%s", m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	if strings.Contains(stripANSI(m.View().Content), "d delete") {
+		t.Errorf("footer should not list delete on a node row:\n%s", m.View().Content)
 	}
 	// Read-only: hidden even on a node row.
 	readOnly := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
@@ -375,9 +375,9 @@ func TestDelete_FooterShowsKey(t *testing.T) {
 	}))
 	m2 := newLoadedModel(t, fakeLoader{state: readOnly}, formatter)
 	m2 = resize(m2, 120, 30)
-	m2 = keyPress(t, m2, tea.KeyMsg{Type: tea.KeyDown})
-	if strings.Contains(stripANSI(m2.View()), "d delete") {
-		t.Errorf("footer shows 'd delete' in read-only mode:\n%s", m2.View())
+	m2 = keyPress(t, m2, tea.KeyPressMsg{Code: tea.KeyDown})
+	if strings.Contains(stripANSI(m2.View().Content), "d delete") {
+		t.Errorf("footer shows 'd delete' in read-only mode:\n%s", m2.View().Content)
 	}
 	// Without a formatter the key is hidden even on a writable node row:
 	// the delete flow validates before the diff, so the key would fail at
@@ -385,9 +385,9 @@ func TestDelete_FooterShowsKey(t *testing.T) {
 	saverOnly := &fakeSaver{}
 	m3 := newLoadedModel(t, fakeLoader{state: state}, saverOnly)
 	m3 = resize(m3, 120, 30)
-	m3 = keyPress(t, m3, tea.KeyMsg{Type: tea.KeyDown})
-	if strings.Contains(stripANSI(m3.View()), "d delete") {
-		t.Errorf("footer shows 'd delete' without a formatter:\n%s", m3.View())
+	m3 = keyPress(t, m3, tea.KeyPressMsg{Code: tea.KeyDown})
+	if strings.Contains(stripANSI(m3.View().Content), "d delete") {
+		t.Errorf("footer shows 'd delete' without a formatter:\n%s", m3.View().Content)
 	}
 }
 
@@ -407,10 +407,10 @@ func TestDelete_DiagnosticsWithErrorOpensModal(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	msg := cmd()
 	vmsg := msg.(deleteValidatedMsg)
 	m.Update(vmsg)
@@ -440,10 +440,10 @@ func TestDelete_SecondPressIgnoredWhileValidating(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if cmd == nil {
 		t.Fatal("first d must return a command")
 	}
@@ -451,7 +451,7 @@ func TestDelete_SecondPressIgnoredWhileValidating(t *testing.T) {
 		t.Error("deleting = false after the first d, want true")
 	}
 	// A second d while validating is a no-op: no command, no extra call.
-	_, cmd2 := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	_, cmd2 := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if cmd2 != nil {
 		t.Error("second d returned a command, want none")
 	}
@@ -491,8 +491,8 @@ func TestDelete_ReadOnlyShowsHint(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // select the node row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // select the node row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if !strings.Contains(m.statusMessage, "read-only mode — start with --write") {
 		t.Errorf("statusMessage = %q, want the read-only hint", m.statusMessage)
 	}
@@ -504,8 +504,8 @@ func TestDelete_NoFormatterShowsHint(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeSaver{})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if !strings.Contains(m.statusMessage, "validation unavailable") {
 		t.Errorf("statusMessage = %q, want the missing-binary hint", m.statusMessage)
 	}
@@ -517,7 +517,7 @@ func TestDelete_InvalidRangeSurfacesError(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeSaver{}, &fakeFormatter{})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	// Corrupt the selected node's range so caddyfile.Patch rejects it.
 	for i := range m.items {
 		if m.items[i].hasNode {
@@ -525,7 +525,7 @@ func TestDelete_InvalidRangeSurfacesError(t *testing.T) {
 			break
 		}
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if !strings.Contains(m.statusMessage, "✗ delete failed") {
 		t.Errorf("statusMessage = %q, want the patch failure", m.statusMessage)
 	}
@@ -540,8 +540,8 @@ func TestDelete_WarningsNotApplied(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeSaver{}, &fakeFormatter{diagnostics: diags})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if !m.deleting {
 		t.Fatal("deleting = false after starting the delete")
 	}
@@ -566,8 +566,8 @@ func TestDelete_ValidationErrorIsInfrastructure(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeSaver{}, &fakeFormatter{err: errors.New("caddy missing")})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if !m.deleting {
 		t.Fatal("deleting = false after starting the delete")
 	}

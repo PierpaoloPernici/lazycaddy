@@ -7,15 +7,28 @@ import (
 	"slices"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/runtime"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
 // View implements tea.Model.
-func (m *Model) View() string {
+//
+// Bubble Tea v2 declares terminal features on the view instead of program
+// options: the alternate screen and cell-motion mouse tracking that the
+// program used to request are set here, so every render carries them.
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
+}
+
+// render builds the view content.
+func (m *Model) render() string {
 	if m.state == nil && m.err == nil {
 		return "loading…"
 	}
@@ -320,7 +333,7 @@ func (m *Model) treePane(width, height int) string {
 			body.WriteString(row)
 		}
 	}
-	return focusedPaneStyle.Width(width).Height(height).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body.String())
+	return boxStyleFor(focusedPaneStyle, width, height).Render(activeTitleStyle.Render(truncateToWidth(title, contentW)) + "\n" + body.String())
 }
 
 // renderTreeRow renders one visible tree row: a fixed selector gutter first,
@@ -384,7 +397,7 @@ func (m *Model) sourcePane(srcW, paneH int) string {
 	m.syncSource(srcW, paneH)
 	content := m.viewport.View()
 	if spans, ok := m.selectionSpans(textPaneSource); ok {
-		content = renderSelectionOverlay(content, m.viewport.Width, m.viewport.Height, spans)
+		content = renderSelectionOverlay(content, m.viewport.Width(), m.viewport.Height(), spans)
 	}
 	contentW := srcW - 4
 	if contentW < 1 {
@@ -393,7 +406,7 @@ func (m *Model) sourcePane(srcW, paneH int) string {
 	// New header: two visual groups, left (identity) neutral, right
 	// (state/actions) with differentiated colors, kept on one row.
 	title := m.renderSourceHeader(contentW)
-	return paneStyle.Width(srcW).Height(paneH).Render(title + "\n" + content)
+	return boxStyleFor(paneStyle, srcW, paneH).Render(title + "\n" + content)
 }
 
 // syncSource keeps the source viewport sized to the pane and refreshes
@@ -414,9 +427,9 @@ func (m *Model) syncSource(srcW, paneH int) {
 	// delivers the real WindowSizeMsg. The source content is truncated to
 	// contentW when it is built, so a later width change must rebuild it or
 	// the initially truncated lines remain cached until the next selection.
-	widthChanged := m.viewport.Width != contentW
-	m.viewport.Width = contentW
-	m.viewport.Height = contentH
+	widthChanged := m.viewport.Width() != contentW
+	m.viewport.SetWidth(contentW)
+	m.viewport.SetHeight(contentH)
 
 	selected := m.selectedItem()
 	title := "Source"
@@ -550,7 +563,7 @@ func (m *Model) syncSource(srcW, paneH int) {
 			// every other reveal. The row conversion follows the folded
 			// layout, and the covering folds were expanded above.
 			row := m.rowForLine(m.sourceRevealLine)
-			m.viewport.SetYOffset(row - m.viewport.Height/2)
+			m.viewport.SetYOffset(row - m.viewport.Height()/2)
 			m.sourceRevealLine = 0
 		} else if key.hasNode {
 			m.revealRange(key.start, key.end)
@@ -591,12 +604,12 @@ func (m *Model) revealRange(startLine, endLine int) {
 	}
 	rangeLen := endRow - startRow + 1
 	var target int
-	if rangeLen <= m.viewport.Height {
+	if rangeLen <= m.viewport.Height() {
 		// The range fits: centre its midpoint in the viewport.
-		target = startRow - (m.viewport.Height-rangeLen)/2
+		target = startRow - (m.viewport.Height()-rangeLen)/2
 	} else {
 		// Too tall to centre: show the start with a little context above.
-		target = startRow - m.viewport.Height/3
+		target = startRow - m.viewport.Height()/3
 	}
 	m.viewport.SetYOffset(target)
 }

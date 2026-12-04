@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -158,7 +158,7 @@ func TestStartFullEdit_Launches(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("E")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'E', Text: "E"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("E must return a command")
@@ -190,7 +190,7 @@ func TestStartFullEdit_ErrorDeliversEditorErrorMsg(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("E")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'E', Text: "E"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("E must return a command")
@@ -216,28 +216,35 @@ func TestLogDetailKeys(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
 	// Enter on the second line opens the detail modal.
 	m.logCursor = 1
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if !m.logDetailOpen {
 		t.Fatal("enter did not open the log detail modal")
 	}
 
 	// Scrolling keys must not close the modal.
-	for _, key := range []string{"up", "down", "pgup", "pgdown"} {
-		updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)})
+	// Bubble Tea v2 identifies a key by its code, so the loop iterates over
+	// the keys themselves rather than the strings their String() returned.
+	for _, key := range []tea.KeyPressMsg{
+		{Code: tea.KeyUp},
+		{Code: tea.KeyDown},
+		{Code: tea.KeyPgUp},
+		{Code: tea.KeyPgDown},
+	} {
+		updated, _ = m.Update(key)
 		m = updated.(*Model)
 		if !m.logDetailOpen {
-			t.Fatalf("%s closed the log detail modal", key)
+			t.Fatalf("%s closed the log detail modal", key.String())
 		}
 	}
 
 	// Esc returns to the list.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("esc")})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	m = updated.(*Model)
 	if m.logDetailOpen {
 		t.Error("esc did not close the log detail modal")
@@ -278,7 +285,7 @@ func TestLogPoll_ErrorClearedOnRecovery(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
 	// A failed poll surfaces the error.
@@ -316,7 +323,7 @@ func TestLogPollCmd_DeliversTailMsg(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("l must return a poll command")
@@ -342,11 +349,11 @@ func TestLogFollowAndPause(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 
 	// Follow starts enabled; the first f turns it off.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: 'f', Text: "f"})
 	m = updated.(*Model)
 	if m.logFollow {
 		t.Fatal("f did not disable follow mode")
@@ -356,14 +363,14 @@ func TestLogFollowAndPause(t *testing.T) {
 	}
 
 	// A second f turns it back on.
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: 'f', Text: "f"})
 	m = updated.(*Model)
 	if !m.logFollow {
 		t.Error("f did not re-enable follow mode")
 	}
 
 	// p pauses polling (no reschedule).
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Error("p must stop polling (nil reschedule)")
@@ -373,7 +380,7 @@ func TestLogFollowAndPause(t *testing.T) {
 	}
 
 	// A second p resumes polling.
-	updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
+	updated, cmd = m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Error("second p must resume polling (non-nil reschedule)")

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -44,7 +44,7 @@ func runEditorLaunchCmd(t *testing.T, m *Model, launch tea.Cmd) (*Model, editorD
 // applies the returned save result, mirroring runEditorSave.
 func confirmAndSaveCommentInsert(t *testing.T, m *Model) *Model {
 	t.Helper()
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the diff must return the save command")
@@ -76,12 +76,12 @@ func TestCommentInsert_FromDocumentRowTop(t *testing.T) {
 	m := newLoadedModel(t, loader, &fakeFormatter{}, saver, editor)
 	m = resize(m, 120, 30)
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.structuredAddMode != structuredAddCommentPlacement {
 		t.Fatalf("mode = %v, want structuredAddCommentPlacement", m.structuredAddMode)
 	}
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // at the top of the file
+	updated, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}) // at the top of the file
 	m = updated.(*Model)
 	m, done := runEditorLaunchCmd(t, m, launch)
 	if editor.prepareInsertCalls != 1 || editor.capturedInsertPos != 0 {
@@ -125,8 +125,8 @@ func TestCommentInsert_FromBlockAfter(t *testing.T) {
 	m := newLoadedModel(t, loader, &fakeFormatter{}, saver, editor)
 	m = resize(m, 120, 30)
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.structuredAddMode != structuredAddPicker {
 		t.Fatalf("mode = %v, want the directive picker", m.structuredAddMode)
@@ -143,14 +143,14 @@ func TestCommentInsert_FromBlockAfter(t *testing.T) {
 		}
 	}
 	m.structuredAddCursor = 0
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.structuredAddMode != structuredAddCommentPlacement {
 		t.Fatalf("mode = %v, want comment placement", m.structuredAddMode)
 	}
 	// The placement picker lists before/after; choose after.
 	m.structuredAddCursor = 1
 	wantPos := m.state.Graph.Root.Nodes[0].Range.End
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	m, done := runEditorLaunchCmd(t, m, launch)
 	if editor.capturedInsertPos != wantPos {
@@ -186,14 +186,14 @@ func TestCommentInsert_FromCommentGroupAppend(t *testing.T) {
 	m = expandAll(m)
 	// doc, example.test, comments branch, leaf.
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	sel := m.selectedItem()
 	if sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
 	}
 	groupEnd := sel.comment.Range.End
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, launch := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.showStructuredAdd {
 		t.Fatal("comment-group append must not open a picker")
@@ -224,13 +224,13 @@ func TestCommentInsert_PickerHelpOnCommentEntry(t *testing.T) {
 		return nil
 	})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if len(m.structuredAddItems) == 0 || m.structuredAddItems[0] != structuredAddCommentEntry {
 		t.Fatalf("picker items = %v, want the comment entry first", m.structuredAddItems)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("ctrl+h on the comment entry must not open a browser command")
@@ -252,36 +252,36 @@ func TestCommentInsert_PlacementNavigation(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.structuredAddMode != structuredAddCommentPlacement || m.structuredAddCursor != 0 {
 		t.Fatalf("placement state = mode:%v cursor:%d, want placement with cursor 0", m.structuredAddMode, m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.structuredAddCursor != 1 {
 		t.Fatalf("down moved cursor to %d, want 1", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // clamped at the last item
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // clamped at the last item
 	if m.structuredAddCursor != 1 {
 		t.Fatalf("down clamped cursor to %d, want 1", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlJ})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.structuredAddCursor != 0 {
 		t.Fatalf("up moved cursor to %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlK})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // clamped at the first item
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // clamped at the first item
 	if m.structuredAddCursor != 0 {
 		t.Fatalf("up clamped cursor to %d, want 0", m.structuredAddCursor)
 	}
 	// An unknown key leaves the picker open and the cursor unchanged.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 	if !m.showStructuredAdd || m.structuredAddCursor != 0 {
 		t.Fatalf("unknown key changed the placement state: show=%v cursor=%d", m.showStructuredAdd, m.structuredAddCursor)
 	}
 	// ctrl+c cancels the flow.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.showStructuredAdd {
 		t.Fatal("ctrl+c must close the placement picker")
 	}
@@ -295,9 +295,9 @@ func TestCommentInsert_PlacementViewRenders(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{"Insert comment", commentPlacementTop, commentPlacementBottom, "choose placement"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view missing %q:\n%s", want, view)
@@ -315,10 +315,10 @@ func TestCommentInsert_FromDocumentRowBottom(t *testing.T) {
 	editor := &fakeEditor{}
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // at the bottom of the file
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // at the bottom of the file
+	updated, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	launch()
 	if editor.capturedInsertPos != len(src) {
@@ -336,13 +336,13 @@ func TestCommentInsert_FromBlockBefore(t *testing.T) {
 	editor := &fakeEditor{}
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	m.structuredAddCursor = 0 // the comment entry, sorted first
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	m.structuredAddCursor = 0 // before this block
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	launch()
 	wantPos := state.Graph.Root.Nodes[0].Range.Start
@@ -360,10 +360,10 @@ func TestCommentInsert_UnknownPlacementRejected(t *testing.T) {
 	editor := &fakeEditor{}
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	m.structuredAddItems = []string{"somewhere else"}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("unknown placement must not launch an editor")
@@ -385,10 +385,10 @@ func TestCommentInsert_PlacementCursorOutOfRange(t *testing.T) {
 	editor := &fakeEditor{}
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	m.structuredAddCursor = 99
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("an out-of-range placement cursor must not launch an editor")
@@ -407,7 +407,7 @@ func TestCommentInsert_CursorOutOfRangeOnDocRow(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
 	m.cursor = 99
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.showStructuredAdd {
 		t.Fatal("a with no selection must not open a picker")
@@ -436,7 +436,7 @@ func TestCommentInsert_UnavailableOnNestedNonHandlerBlock(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 2; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test, log
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test, log
 	}
 	if sel := m.selectedItem(); !sel.hasNode || sel.node.Name != "log" {
 		t.Fatalf("expected the nested log block, got %q", sel.label)
@@ -444,7 +444,7 @@ func TestCommentInsert_UnavailableOnNestedNonHandlerBlock(t *testing.T) {
 	if m.canAddComment() {
 		t.Error("canAddComment = true on a nested non-handler block")
 	}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.showStructuredAdd {
 		t.Fatal("a on a nested non-handler block must not open a picker")
@@ -460,12 +460,12 @@ func TestCommentInsert_PlacementViewFromPicker(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	m.structuredAddCursor = 0 // the comment entry
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{"Target: example.test", commentPlacementBefore, commentPlacementAfter} {
 		if !strings.Contains(view, want) {
 			t.Errorf("placement view missing %q:\n%s", want, view)
@@ -481,9 +481,9 @@ func TestCommentInsert_PlacementViewTiny(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 30, 6)
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Insert comment") {
 		t.Errorf("tiny placement view missing the title:\n%s", view)
 	}
@@ -500,12 +500,12 @@ func TestStructuredAddUnavailableOnCommentsBranch(t *testing.T) {
 	m = resize(m, 120, 30)
 	// doc, example.test, example.net, comments (3) branch.
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.label != "comments (3)" {
 		t.Fatalf("expected the comments branch, got %q", sel.label)
 	}
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	if m.showStructuredAdd {
 		t.Fatal("a on the comments branch must not open a picker")
@@ -533,9 +533,9 @@ func TestCommentInsert_RejectsNonCommentContent(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, saver, editor)
 	m = resize(m, 120, 30)
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // at the top
+	updated, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}) // at the top
 	m = updated.(*Model)
 	m, done := runEditorLaunchCmd(t, m, launch)
 	m.Update(done)
@@ -562,12 +562,12 @@ func TestCommentInsert_EscNavigation(t *testing.T) {
 	m = resize(m, 120, 30)
 
 	// From a block: Esc returns to the directive picker.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	m.structuredAddCursor = 0                          // the comment entry, sorted first
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // into placement
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m.structuredAddCursor = 0                               // the comment entry, sorted first
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // into placement
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if !m.showStructuredAdd || m.structuredAddMode != structuredAddPicker {
 		t.Fatalf("Esc from block placement must return to the picker; show=%v mode=%v", m.showStructuredAdd, m.structuredAddMode)
 	}
@@ -576,11 +576,11 @@ func TestCommentInsert_EscNavigation(t *testing.T) {
 		t.Fatalf("picker items not restored after Esc: %v", m.structuredAddItems)
 	}
 	// Close the picker and go back to the document row.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // document row
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // document row
+	updated, _ = m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStructuredAdd {
 		t.Fatal("Esc from a document placement must close the flow")
 	}
@@ -600,9 +600,9 @@ func TestCommentInsert_BOMTopSkipsBOM(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{}, editor)
 	m = resize(m, 120, 30)
 
-	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // at the top
+	updated, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}) // at the top
 	m = updated.(*Model)
 	if launch == nil {
 		t.Fatal("top placement must open the editor")

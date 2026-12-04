@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -29,9 +29,9 @@ func foldModel(t *testing.T) *Model {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // site row
-	m = expandAll(m)                                  // source folding follows the fully expanded tree
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // site row
+	m = expandAll(m)                                       // source folding follows the fully expanded tree
+	_ = m.View().Content
 	if m.sourceDoc == nil {
 		t.Fatal("source pane has no document after render")
 	}
@@ -47,8 +47,8 @@ func TestFold_ToggleSite(t *testing.T) {
 	m := foldModel(t)
 	// Close the site fold: the inner lines are replaced by the indicator
 	// row and the closing brace stays visible.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	body := viewportBody(m)
 	if !strings.Contains(body, "⋯ 5 lines") {
 		t.Errorf("folded view missing the indicator row:\n%s", body)
@@ -69,8 +69,8 @@ func TestFold_ToggleSite(t *testing.T) {
 	}
 
 	// Opening it again restores the exact source lines.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	body = viewportBody(m)
 	if !strings.Contains(body, "route {") || !strings.Contains(body, "respond ok") {
 		t.Errorf("unfolded view must restore every inner line:\n%s", body)
@@ -85,7 +85,7 @@ func TestFold_ToggleSite(t *testing.T) {
 
 func TestFold_NestedIndependence(t *testing.T) {
 	m := expandAll(foldModel(t))
-	_ = m.View()
+	_ = m.View().Content
 	folds := caddyfile.Folds(m.sourceDoc)
 	if len(folds) != 3 {
 		t.Fatalf("folds = %+v, want site, route and handle", folds)
@@ -94,10 +94,10 @@ func TestFold_NestedIndependence(t *testing.T) {
 	// Collapse only the inner route block: its children are hidden while
 	// the site body around it stays visible. The cursor already sits on the
 	// site row after foldModel+expandAll, so one Down reaches route.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // route row
-	_ = m.View()
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // route row
+	_ = m.View().Content
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	body := viewportBody(m)
 	// The route fold hides its whole body (the handle block): the site
 	// header and the route header stay visible, the handle and its body
@@ -114,9 +114,9 @@ func TestFold_NestedIndependence(t *testing.T) {
 
 	// Collapse the outer site too: the route fold is subsumed by the
 	// parent and its indicator disappears from the display.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // back to site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // back to site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	body = viewportBody(m)
 	if strings.Contains(body, "route {") {
 		t.Errorf("site fold must subsume the nested route fold:\n%s", body)
@@ -127,8 +127,8 @@ func TestFold_NestedIndependence(t *testing.T) {
 
 	// Opening the site again restores the route's own collapsed state:
 	// the route indicator is back and its body stays hidden.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	body = viewportBody(m)
 	if !strings.Contains(body, "⋯ 3 lines") {
 		t.Errorf("route fold must stay collapsed after its parent opens:\n%s", body)
@@ -146,16 +146,16 @@ func TestFold_StableAcrossSelectionAndReload(t *testing.T) {
 
 	// Close the site fold, then move the tree cursor across unrelated
 	// rows: the fold state must survive.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	key := m.selectedItem().key
 	if !m.collapsed[key] {
 		t.Fatal("site fold not closed")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // document row
-	_ = m.View()
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // site again
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // document row
+	_ = m.View().Content
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // site again
+	_ = m.View().Content
 	if !m.collapsed[key] {
 		t.Error("fold state lost after cursor movement")
 	}
@@ -169,8 +169,8 @@ func TestFold_StableAcrossSelectionAndReload(t *testing.T) {
 		"config/Caddyfile": foldSource,
 	}))})
 	fresh = resize(fresh, 120, 30)
-	fresh = keyPress(t, fresh, tea.KeyMsg{Type: tea.KeyDown})
-	_ = fresh.View()
+	fresh = keyPress(t, fresh, tea.KeyPressMsg{Code: tea.KeyDown})
+	_ = fresh.View().Content
 	if !strings.Contains(viewportBody(fresh), "⋯ 5 lines") {
 		t.Errorf("fold state did not survive a reload with the same source:\n%s", viewportBody(fresh))
 	}
@@ -178,13 +178,13 @@ func TestFold_StableAcrossSelectionAndReload(t *testing.T) {
 
 func TestFold_SearchRevealExpandsCoveringFolds(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 
 	// Search for a token inside the collapsed region and activate it.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("respond") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	found := false
 	for _, r := range m.searchResults {
@@ -195,8 +195,8 @@ func TestFold_SearchRevealExpandsCoveringFolds(t *testing.T) {
 	if !found {
 		t.Fatalf("search results = %+v, want the respond hit inside the folded block", m.searchResults)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 
 	// The covering fold was auto-expanded and the exact source line is
 	// revealed (the reveal may show it near the top of the viewport).
@@ -213,29 +213,29 @@ func TestFold_SearchRevealExpandsCoveringFolds(t *testing.T) {
 
 func TestFold_CloseBraceRevealRows(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 
 	// revealRange on the site's full range uses the folded layout: the
 	// header (row 0) is centred, the hidden lines are skipped.
 	m.revealRange(1, 7)
 	want := m.rowForLine(1)
-	if m.viewport.YOffset != want {
-		t.Errorf("revealRange YOffset = %d, want %d (header row of the folded block)", m.viewport.YOffset, want)
+	if m.viewport.YOffset() != want {
+		t.Errorf("revealRange YOffset = %d, want %d (header row of the folded block)", m.viewport.YOffset(), want)
 	}
 	// A one-shot sourceRevealLine is converted through the folded layout
 	// too.
 	m.sourceRevealLine = 7
-	_ = m.View()
-	if m.viewport.YOffset > m.rowForLine(7) {
-		t.Errorf("sourceRevealLine 7 YOffset = %d, want at most row %d", m.viewport.YOffset, m.rowForLine(7))
+	_ = m.View().Content
+	if m.viewport.YOffset() > m.rowForLine(7) {
+		t.Errorf("sourceRevealLine 7 YOffset = %d, want at most row %d", m.viewport.YOffset(), m.rowForLine(7))
 	}
 }
 
 func TestFold_MouseClickOnIndicatorExpands(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 1 {
 		t.Fatalf("site not folded before the click")
 	}
@@ -245,8 +245,8 @@ func TestFold_MouseClickOnIndicatorExpands(t *testing.T) {
 	geo := m.sourcePaneGeometry()
 	y := geo.y + 1 // row 1 = indicator row
 	// Click in the gutter area of the indicator row.
-	m = mouseAt(t, m, geo.x+1, y, tea.MouseActionPress, tea.MouseButtonLeft)
-	_ = m.View()
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 1, Y: y, Button: tea.MouseLeft})
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 0 {
 		t.Errorf("click on the indicator row must open the fold (foldCount = %d)", m.foldCount(m.sourceDoc))
 	}
@@ -257,8 +257,8 @@ func TestFold_MouseClickOnIndicatorExpands(t *testing.T) {
 
 func TestFold_SelectionAndCopyExactBytes(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 
 	// The pane keeps the full source lines and carries the folded row
 	// mapping; the indicator row maps to no source position.
@@ -307,18 +307,18 @@ func TestFold_SelectionAndCopyExactBytes(t *testing.T) {
 
 func TestFold_DragAcrossIndicatorClamps(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 	geo := m.sourcePaneGeometry()
 	// Press on the header row, then drag down across the indicator row:
 	// the cursor must clamp to the nearest visible line (the closing
 	// brace), never jump to a foreign position.
 	x := geo.x + 10
-	m = mouseAt(t, m, x, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: x, Y: geo.y, Button: tea.MouseLeft})
 	// Row 2 is the closing-brace row; the drag path crosses the indicator
 	// row (row 1) which has no source position.
-	m = mouseAt(t, m, x, geo.y+2, tea.MouseActionMotion, tea.MouseButtonLeft)
-	m = mouseAt(t, m, x, geo.y+2, tea.MouseActionRelease, tea.MouseButtonNone)
+	m = mouseAt(t, m, tea.MouseMotionMsg{X: x, Y: geo.y + 2, Button: tea.MouseLeft})
+	m = mouseAt(t, m, tea.MouseReleaseMsg{X: x, Y: geo.y + 2})
 	cur := m.textSel.state.Cursor
 	if cur.Line != 6 {
 		t.Errorf("drag across the indicator clamped to line %d, want 6 (closing brace)", cur.Line)
@@ -336,8 +336,8 @@ func TestFold_DragAcrossIndicatorClamps(t *testing.T) {
 
 func TestFold_ShiftCursorSkipsHiddenLines(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 	m.ensureTextCursor(textPaneSource)
 	// shift+down from the header must skip the hidden lines and land on
 	// the closing brace.
@@ -354,8 +354,8 @@ func TestFold_ShiftCursorSkipsHiddenLines(t *testing.T) {
 
 func TestFold_OpenAllCloseAll(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")}) // collapse all tree branches
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"}) // collapse all tree branches
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 2 {
 		t.Errorf("collapse-all foldCount = %d, want 2 (site, route)", m.foldCount(m.sourceDoc))
 	}
@@ -363,8 +363,8 @@ func TestFold_OpenAllCloseAll(t *testing.T) {
 		t.Errorf("collapse-all view missing the site indicator:\n%s", viewportBody(m))
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 0 {
 		t.Errorf("expand-all foldCount = %d, want 0", m.foldCount(m.sourceDoc))
 	}
@@ -376,8 +376,8 @@ func TestFold_OpenAllCloseAll(t *testing.T) {
 func TestFold_NotFoldableOnLeafOrDocumentRow(t *testing.T) {
 	m := foldModel(t)
 	// Document row: not foldable.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // back to the document row
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // back to the document row
+	_ = m.View().Content
 	if m.selectedItem().hasNode {
 		t.Error("document row must not be a structural source fold")
 	}
@@ -385,10 +385,10 @@ func TestFold_NotFoldableOnLeafOrDocumentRow(t *testing.T) {
 	// its single child). The site branch is collapsed by default, so it
 	// must be expanded first to make the nested rows reachable.
 	m = expandAll(m)
-	_ = m.View()
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // route
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // handle
-	_ = m.View()
+	_ = m.View().Content
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // route
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // handle
+	_ = m.View().Content
 	if !m.selectedItem().hasChildren {
 		t.Error("handle block should remain an expandable tree branch")
 	}
@@ -398,12 +398,12 @@ func TestFold_EmptyBlockNotFoldable(t *testing.T) {
 	src := "empty.example.test {\n}\n"
 	state := stateFor(t, "Caddyfile", fsReader(map[string]string{"Caddyfile": src}))
 	m := newLoadedModel(t, fakeLoader{state: state})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // empty site row
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // empty site row
+	_ = m.View().Content
 	// Enter only changes the tree state; the parser correctly excludes an
 	// empty block from the source fold layout.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 0 {
 		t.Error("an empty block must not create a source fold")
 	}
@@ -413,8 +413,8 @@ func TestFold_BracelessSiteFoldsToEnd(t *testing.T) {
 	src := "localhost:8080\n\trespond ok\n\tfile_server\n"
 	state := stateFor(t, "Caddyfile", fsReader(map[string]string{"Caddyfile": src}))
 	m := newLoadedModel(t, fakeLoader{state: state})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // site row
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // site row
+	_ = m.View().Content
 	body := viewportBody(m)
 	if strings.Contains(body, "⋯") {
 		t.Errorf("a site with no structural tree children must not create a source fold:\n%s", body)
@@ -431,10 +431,10 @@ func TestFold_QuotedBracesNeverFold(t *testing.T) {
 	src := "example.test {\n\trespond \"literal } brace { text\" 200\n\tfile_server\n}\n"
 	state := stateFor(t, "Caddyfile", fsReader(map[string]string{"Caddyfile": src}))
 	m := newLoadedModel(t, fakeLoader{state: state})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // site row
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // site row
+	_ = m.View().Content
 	// The site starts collapsed in the canonical tree state.
-	_ = m.View()
+	_ = m.View().Content
 	// Only the site folds: the quoted braces are string content and never
 	// create nested foldable blocks. The site's own body is folded away by
 	// the site fold, which is expected: the quoted braces simply never
@@ -442,8 +442,8 @@ func TestFold_QuotedBracesNeverFold(t *testing.T) {
 	if m.foldCount(m.sourceDoc) != 0 {
 		t.Errorf("quoted braces must not create a tree fold, foldCount = %d", m.foldCount(m.sourceDoc))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	// The viewport wraps long lines and pads them, so the assertion joins
 	// the words first (whitespace-collapsed) before searching for the
 	// quoted-brace fragment.
@@ -457,9 +457,9 @@ func TestFold_PaneGeometryUnchanged(t *testing.T) {
 	// Folding must not change the pane geometry used by mouse mapping.
 	m := foldModel(t)
 	geoBefore := m.sourcePaneGeometry()
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	m.statusMessage = "" // the fold status strip is transient UI chrome
-	_ = m.View()
+	_ = m.View().Content
 	geoAfter := m.sourcePaneGeometry()
 	if geoBefore != geoAfter {
 		t.Errorf("fold changed the pane geometry: %+v -> %+v", geoBefore, geoAfter)
@@ -470,10 +470,9 @@ func TestFold_PaneGeometryUnchanged(t *testing.T) {
 // rendered with the fold indicator style and keeps the exact gutter width
 // (no misalignment with the numbered rows).
 func TestFold_IndicatorStyleVerbatim(t *testing.T) {
-	withANSIColorProfile(t)
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	rendered := m.viewport.View()
 	lines := strings.Split(rendered, "\n")
 	// Row 1 is the indicator: it must carry the dim continuation marker
@@ -497,19 +496,19 @@ func TestFold_RevealExpandsOnlyCoveringFold(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.test row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.test row
 	m = expandAll(m)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // collapse a.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // b.test row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // collapse b.test
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // collapse a.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // b.test row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // collapse b.test
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 2 {
 		t.Fatalf("foldCount = %d, want 2 (both sites collapsed)", m.foldCount(m.sourceDoc))
 	}
 
 	// Reveal a line inside a.test: only its fold must expand.
 	m.sourceRevealLine = 2
-	_ = m.View()
+	_ = m.View().Content
 	if m.foldCount(m.sourceDoc) != 1 {
 		t.Errorf("foldCount after reveal = %d, want 1 (only the covering fold expands)", m.foldCount(m.sourceDoc))
 	}
@@ -594,8 +593,8 @@ func TestFold_LabelCases(t *testing.T) {
 // folds.
 func TestFold_OpenFoldAtRowGuards(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 	layout := m.foldLayout
 	if layout == nil {
 		t.Fatal("the folded model must carry a layout")
@@ -670,7 +669,7 @@ func TestFold_OpenFoldAtRowGuards(t *testing.T) {
 // visible line of a folded layout is reported for cursor clamping.
 func TestFold_RowForLineAndLastVisibleLine(t *testing.T) {
 	m := foldModel(t)
-	_ = m.View()
+	_ = m.View().Content
 	// Without a fold layout the identity mapping applies.
 	if got := m.rowForLine(3); got != 2 {
 		t.Errorf("rowForLine(3) without folds = %d, want 2", got)
@@ -681,8 +680,8 @@ func TestFold_RowForLineAndLastVisibleLine(t *testing.T) {
 
 	// Fold the site: lines 2-6 are hidden, the header is row 0, the
 	// closing brace is row 2 and the trailing empty line is row 3.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	_ = m.View().Content
 	if got := m.rowForLine(2); got != 0 {
 		t.Errorf("rowForLine(2) folded = %d, want 0 (closest visible above)", got)
 	}
@@ -719,7 +718,7 @@ func TestFold_RevealRangeNonMonotonicRows(t *testing.T) {
 	// The clamp keeps the range sane: the end row is lifted to the start
 	// row, so the centring target (startRow - height/2) is negative and
 	// clamps to the top of the content instead of scrolling past it.
-	if m.viewport.YOffset != 0 {
-		t.Errorf("revealRange YOffset = %d, want 0 (clamped from the start row)", m.viewport.YOffset)
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("revealRange YOffset = %d, want 0 (clamped from the start row)", m.viewport.YOffset())
 	}
 }

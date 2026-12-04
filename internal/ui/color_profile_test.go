@@ -1,43 +1,29 @@
 package ui
 
 import (
-	"testing"
+	"bytes"
+	"fmt"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/colorprofile"
 )
 
-// This file is the single place where the test suite pins the Lip Gloss color
-// profile. Rendering assertions compare styled output, so the profile cannot
-// depend on the terminal that runs the tests: the suite pins 256 colors for
-// the tests that assert on ANSI output and leaves the rest on the ASCII
-// profile, which is what a non-color terminal produces.
+// This file is the single place where the test suite controls color
+// downsampling for assertions on rendered output.
 //
-// Keeping the pinning in one file means a change to how the profile is set
-// (Lip Gloss v2 replaced the global setter with a writer profile) touches one
-// place instead of every test that asserts on rendered output.
-
-// withANSIColorProfile pins the color profile to 256 colors for the duration
-// of t and restores the ASCII profile afterwards. Use it in tests that assert
-// on ANSI output.
-func withANSIColorProfile(t *testing.T) {
-	withColorProfile(t, termenv.ANSI256, termenv.Ascii)
-}
-
-// withColorProfile pins profile for the duration of t and restores
-// restoreProfile afterwards. Prefer withANSIColorProfile unless the test needs
-// a specific profile, for example the no-color fallback.
-func withColorProfile(t *testing.T, profile, restoreProfile termenv.Profile) {
-	t.Helper()
-	lipgloss.SetColorProfile(profile)
-	t.Cleanup(func() { lipgloss.SetColorProfile(restoreProfile) })
-}
-
-// ansiColorProfile is withANSIColorProfile for rendering helpers that do not
-// have a *testing.T in scope. Use it as:
+// Lip Gloss v1 downsampled inside Style.Render, so a test pinned a global
+// profile with lipgloss.SetColorProfile and asserted on the rendered string.
+// Lip Gloss v2 always renders full fidelity and downsamples when writing
+// through a colorprofile.Writer, so the equivalent is to push the rendered
+// string through a writer pinned to the profile the assertions describe.
 //
-//	defer ansiColorProfile()()
-func ansiColorProfile() func() {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	return func() { lipgloss.SetColorProfile(termenv.Ascii) }
+// Tests that only strip ANSI sequences and check text do not need this at
+// all: the text is identical at every profile.
+
+// ansi256 downsamples a rendered string to the ANSI-256 profile, which is the
+// profile the color assertions in this package describe.
+func ansi256(s string) string {
+	var buf bytes.Buffer
+	w := &colorprofile.Writer{Forward: &buf, Profile: colorprofile.ANSI256}
+	fmt.Fprint(w, s)
+	return buf.String()
 }

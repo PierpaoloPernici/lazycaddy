@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // fakeLoader serves a prebuilt state, optionally with an error.
@@ -365,13 +365,13 @@ func stripANSI(s string) string {
 func assertFits(t *testing.T, m *Model, width, height int) {
 	t.Helper()
 	m = resize(m, width, height)
-	lines := strings.Split(stripANSI(m.View()), "\n")
+	lines := strings.Split(stripANSI(m.View().Content), "\n")
 	n := len(lines)
 	if n > 0 && lines[n-1] == "" {
 		n--
 	}
 	if n > height {
-		t.Fatalf("view renders %d lines on a %d-line budget:\n%s", n, height, m.View())
+		t.Fatalf("view renders %d lines on a %d-line budget:\n%s", n, height, m.View().Content)
 	}
 	if !strings.Contains(lines[0], "lazycaddy") {
 		t.Errorf("header is not the first line: %q", lines[0])

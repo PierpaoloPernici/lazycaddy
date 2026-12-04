@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // fakeMonitor is a programmable app.ChangeMonitor for deterministic tests.
@@ -77,7 +77,7 @@ func TestExternalChange_OpensConflictModalAndReloads(t *testing.T) {
 	}
 
 	// No unsaved edits: Enter reloads the graph from disk.
-	m, _ = press(m, tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = press(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.showChangeConflict {
 		t.Fatal("conflict modal stayed open after reload")
 	}
@@ -101,7 +101,7 @@ func TestExternalChange_KeepRetainsInMemoryVersionAndReArms(t *testing.T) {
 		t.Fatal("conflict modal did not open")
 	}
 
-	m, cmd := press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	m, cmd := press(m, tea.KeyPressMsg{Code: 'k', Text: "k"})
 	if m.showChangeConflict {
 		t.Fatal("keep must close the conflict modal")
 	}
@@ -136,7 +136,7 @@ func TestExternalChange_UnsavedEditsCompareAndKeep(t *testing.T) {
 	}
 
 	// c opens the compare diff (in-memory vs on-disk) over the modal.
-	m, cmd := press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	m, cmd := press(m, tea.KeyPressMsg{Code: 'c', Text: "c"})
 	if cmd != nil {
 		t.Fatal("compare must not re-arm the watch")
 	}
@@ -157,13 +157,13 @@ func TestExternalChange_UnsavedEditsCompareAndKeep(t *testing.T) {
 	}
 
 	// Esc from the compare returns to the conflict options.
-	m, _ = press(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m, _ = press(m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if !m.showChangeConflict || m.changeCompare || m.showDiff {
 		t.Fatal("Esc from compare must return to the conflict options")
 	}
 
 	// Esc (keep) closes the flow and retains the working copy.
-	m, cmd = press(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m, cmd = press(m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showChangeConflict {
 		t.Fatal("keep must close the conflict modal")
 	}
@@ -186,7 +186,7 @@ func TestExternalChange_ReloadDiscardsWorkingCopy(t *testing.T) {
 	fs["Caddyfile"] = "new {\n}\n"
 	m, _ = press(m, externalChangeMsg{change: app.ExternalChange{Path: "Caddyfile", OnDisk: []byte(fs["Caddyfile"])}})
 
-	m, _ = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m, _ = press(m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if m.showChangeConflict {
 		t.Fatal("reload must close the conflict modal")
 	}
@@ -257,7 +257,7 @@ func TestExternalChange_ImportedFileIdentifiedExactly(t *testing.T) {
 	// part of the conflict by retaining an unsaved working copy.
 	m.workingBytes = []byte("edited root\n")
 	m.workingValidated = true
-	m, _ = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	m, _ = press(m, tea.KeyPressMsg{Code: 'c', Text: "c"})
 	if !strings.Contains(m.diffTitle, "common.conf") {
 		t.Errorf("compare title = %q, want the imported path", m.diffTitle)
 	}
@@ -281,7 +281,7 @@ func TestExternalChange_MissingFileReloadSurfacesGraphError(t *testing.T) {
 
 	// Reload re-reads the graph; the missing import is surfaced in the
 	// graph error and the raw view stays available.
-	m, _ = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m, _ = press(m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if m.showChangeConflict {
 		t.Fatal("reload must close the conflict modal")
 	}
@@ -313,7 +313,7 @@ func TestExternalChange_InitArmsWatchAndResolveReArms(t *testing.T) {
 	if !m.showChangeConflict {
 		t.Fatal("conflict modal did not open")
 	}
-	m, cmd = press(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	m, cmd = press(m, tea.KeyPressMsg{Code: 'k', Text: "k"})
 	if cmd == nil {
 		t.Fatal("keep must re-arm the watch")
 	}
@@ -407,7 +407,7 @@ func TestChangeConflict_QuitKey(t *testing.T) {
 	mon := newFakeMonitor()
 	m := newLoadedModel(t, fakeLoader{state: state}, mon)
 	m.showChangeConflict = true
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("ctrl+c in the conflict modal did not request quit")
@@ -516,7 +516,7 @@ func TestChangeConflict_UnhandledKeyKeepsModal(t *testing.T) {
 	fs := map[string]string{"Caddyfile": "old {\n}\n"}
 	m := newLoadedModel(t, fakeLoader{state: stateFor(t, "Caddyfile", fsReader(fs))})
 	m.showChangeConflict = true
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 	if !m.showChangeConflict {
 		t.Error("an unhandled key closed the conflict modal")
 	}

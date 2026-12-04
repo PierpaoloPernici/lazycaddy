@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/url"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 const caddyfileHelpURL = "https://caddyserver.com/docs/caddyfile"

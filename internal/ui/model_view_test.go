@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestCopyKeyCopiesExactSelectedNodeRange(t *testing.T) {
@@ -24,8 +24,8 @@ func TestCopyKeyCopiesExactSelectedNodeRange(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, clip)
 
 	// The root document row is followed by its site node.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if cmd == nil {
 		t.Fatal("copy command is nil")
 	}
@@ -53,7 +53,7 @@ func TestCopyKeyCopiesCompleteDocumentRow(t *testing.T) {
 	clip := &fakeClipboard{}
 	m := newLoadedModel(t, fakeLoader{state: state}, clip)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if cmd == nil {
 		t.Fatal("copy command is nil")
 	}
@@ -69,7 +69,7 @@ func TestCopyKeyReportsUnavailableBackend(t *testing.T) {
 	})
 	m := newLoadedModel(t, fakeLoader{state: state})
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if cmd != nil {
 		t.Fatal("copy command is non-nil without a clipboard backend")
 	}
@@ -86,7 +86,7 @@ func TestCopyKeyReportsBackendError(t *testing.T) {
 	clip := &fakeClipboard{err: errors.New("pipe broken")}
 	m := newLoadedModel(t, fakeLoader{state: state}, clip)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	if cmd == nil {
 		t.Fatal("copy command is nil")
 	}
@@ -105,7 +105,7 @@ func TestModelRendersDocumentTree(t *testing.T) {
 	state := stateFor(t, "config/Caddyfile", fsReader(fs))
 	m := newLoadedModel(t, fakeLoader{state: state})
 
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{
 		"RO",
 		"config/Caddyfile", // header path
@@ -122,9 +122,9 @@ func TestModelRendersDocumentTree(t *testing.T) {
 	if !strings.Contains(stripANSI(view), "import sites/a.caddy") {
 		t.Errorf("View missing the root source text")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	if !strings.Contains(stripANSI(m.View()), "respond ok") {
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	if !strings.Contains(stripANSI(m.View().Content), "respond ok") {
 		t.Errorf("View missing the imported file's raw source text")
 	}
 }
@@ -141,25 +141,25 @@ func TestModelNavigation(t *testing.T) {
 	if len(m.items) != 3 {
 		t.Fatalf("items = %d, want 3", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
 	if m.cursor != 2 {
 		t.Errorf("cursor = %d, want 2 after two moves", m.cursor)
 	}
 	// The selected site is reflected in the source pane header (new 2-group hierarchy).
-	if !strings.Contains(m.View(), "b.example.test") || !strings.Contains(m.View(), "4-6") {
-		t.Errorf("source pane header missing b.example.test selection, got:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "b.example.test") || !strings.Contains(m.View().Content, "4-6") {
+		t.Errorf("source pane header missing b.example.test selection, got:\n%s", m.View().Content)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 1 {
 		t.Errorf("cursor = %d, want 1 after up", m.cursor)
 	}
-	if !strings.Contains(m.View(), "a.example.test") || !strings.Contains(m.View(), "1-3") {
-		t.Errorf("source pane header missing a.example.test selection, got:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "a.example.test") || !strings.Contains(m.View().Content, "1-3") {
+		t.Errorf("source pane header missing a.example.test selection, got:\n%s", m.View().Content)
 	}
 	// Moving past the ends clamps.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'k', Text: "k"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.cursor != 0 {
 		t.Errorf("cursor = %d, want clamped 0", m.cursor)
 	}
@@ -174,11 +174,11 @@ func TestModelCollapseDocument(t *testing.T) {
 	if len(m.items) != 2 {
 		t.Fatalf("items = %d, want 2 before collapse", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if len(m.items) != 1 {
 		t.Errorf("items = %d, want 1 after collapsing the root document", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if len(m.items) != 2 {
 		t.Errorf("items = %d, want 2 after expanding again", len(m.items))
 	}
@@ -195,7 +195,7 @@ func TestModelParseErrorKeepsRawView(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30) // wide window so source lines are not truncated
 
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "PARSE ERROR") {
 		t.Errorf("View missing the PARSE ERROR marker")
 	}
@@ -223,7 +223,7 @@ func TestModelUnknownDirectivePreserved(t *testing.T) {
 	state := stateFor(t, "config/Caddyfile", readFile)
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30) // wide window so source lines are not truncated
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(stripANSI(view), "custom_plugin_directive \"keep this raw\"") {
 		t.Errorf("unknown directive not preserved in the view:\n%s", view)
 	}
@@ -236,7 +236,7 @@ func TestModelQuit(t *testing.T) {
 	readFile := func(p string) ([]byte, error) { return []byte("example.test {\n}\n"), nil }
 	state := stateFor(t, "config/Caddyfile", readFile)
 	m := newLoadedModel(t, fakeLoader{state: state})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	m = updated.(*Model)
 	if !m.quit {
 		t.Errorf("quit = false, want true after q")
@@ -254,7 +254,7 @@ func TestModelReadErrorShowsMessage(t *testing.T) {
 	if err := m.Load(); err == nil {
 		t.Fatal("Load must return the read error")
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "missing/Caddyfile") {
 		t.Errorf("View missing the read error:\n%s", view)
 	}
@@ -275,10 +275,10 @@ func TestModelSourceScrollsWithViewport(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 14) // short window: the source overflows the pane (the two-line footer at 120 cols shrinks the pane)
 
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d, want 0 at the top", m.viewport.YOffset)
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d, want 0 at the top", m.viewport.YOffset())
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "# line 0") {
 		t.Errorf("top of source not visible:\n%s", view)
 	}
@@ -286,33 +286,33 @@ func TestModelSourceScrollsWithViewport(t *testing.T) {
 		t.Errorf("bottom of source visible before scrolling (viewport must truncate)")
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	if m.viewport.YOffset == 0 {
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if m.viewport.YOffset() == 0 {
 		t.Errorf("YOffset = 0 after PgDown, want scroll")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d after PgUp, want back to top", m.viewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d after PgUp, want back to top", m.viewport.YOffset())
 	}
 
 	// Scrolling down makes later lines visible.
 	for i := 0; i < 20 && !m.viewport.AtBottom(); i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	}
-	if !strings.Contains(m.View(), "line 39") {
+	if !strings.Contains(m.View().Content, "line 39") {
 		t.Errorf("bottom of source not reachable after scrolling")
 	}
 
 	// Selecting a different item jumps the viewport to that item's start
 	// line (applied when the view is rendered, on the next View call).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	if m.viewport.YOffset == 0 {
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if m.viewport.YOffset() == 0 {
 		t.Fatalf("precondition: scroll must be active")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // to the site row
-	m.View()                                          // render applies the jump
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d after selection change, want the node start (line 1)", m.viewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // to the site row
+	m.render()                                             // render applies the jump
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d after selection change, want the node start (line 1)", m.viewport.YOffset())
 	}
 }
 
@@ -333,15 +333,15 @@ func TestModelSelectionJumpsToNodeStartLine(t *testing.T) {
 	if len(m.items) != 4 {
 		t.Fatalf("items = %d, want 4", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // pbs.example.test
-	m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // pbs.example.test
+	m.render()
 
 	// Selecting a node below the viewport scrolls just enough to reveal it.
-	if m.viewport.YOffset == 0 {
+	if m.viewport.YOffset() == 0 {
 		t.Errorf("YOffset = 0, want a reveal of pbs.example.test (line 74)")
 	}
-	view := m.View()
+	view := m.View().Content
 	visible := stripANSI(view)
 	if !strings.Contains(visible, "pbs.example.test {") {
 		t.Errorf("selected block not visible after the reveal:\n%s", view)
@@ -359,15 +359,15 @@ func TestModelRevealKeepsPositionWhenVisible(t *testing.T) {
 	m = resize(m, 120, 20) // viewport is 13 lines tall: both sites are visible
 
 	// Items: root doc, a.example.test (lines 1-3), b.example.test (lines 4-6).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m.View()
-	if m.viewport.YOffset != 0 {
-		t.Fatalf("precondition: YOffset = %d, want 0", m.viewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m.render()
+	if m.viewport.YOffset() != 0 {
+		t.Fatalf("precondition: YOffset = %d, want 0", m.viewport.YOffset())
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test, already visible
-	m.View()
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d, want unchanged because the block is already visible", m.viewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test, already visible
+	m.render()
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d, want unchanged because the block is already visible", m.viewport.YOffset())
 	}
 }
 
@@ -379,9 +379,9 @@ func TestModelSourcePaneMarksSelectedNodeRange(t *testing.T) {
 	m = resize(m, 120, 20)
 
 	// Select b.example.test (lines 4-6).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test
-	view := m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test
+	view := m.View().Content
 
 	content := stripANSI(m.viewport.View())
 	lines := strings.Split(content, "\n")
@@ -424,19 +424,19 @@ func TestModelRevealScrollsBackUpWhenBlockAbove(t *testing.T) {
 
 	// Render once so the viewport content is loaded, then scroll to the
 	// bottom of the source and select the first site.
-	m.View()
+	m.render()
 	for i := 0; i < 20 && !m.viewport.AtBottom(); i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	}
-	if m.viewport.YOffset == 0 {
+	if m.viewport.YOffset() == 0 {
 		t.Fatalf("precondition: viewport must be scrolled down")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	m.View()
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d, want the block above the viewport revealed at the top", m.viewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	m.render()
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d, want the block above the viewport revealed at the top", m.viewport.YOffset())
 	}
-	if !strings.Contains(stripANSI(m.View()), "respond ok") {
+	if !strings.Contains(stripANSI(m.View().Content), "respond ok") {
 		t.Errorf("first site not visible after scrolling back up")
 	}
 }
@@ -453,7 +453,7 @@ func TestModelLayoutFitsWindowWidth(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 20)
 
-	view := m.View()
+	view := m.View().Content
 	for i, line := range strings.Split(view, "\n") {
 		if w := lipgloss.Width(stripANSI(line)); w > 100 {
 			t.Errorf("rendered line %d is %d columns wide, exceeds the 100-column window:\n%s", i+1, w, line)
@@ -475,12 +475,12 @@ func TestSourceRebuildsAfterInitialWindowSize(t *testing.T) {
 
 	// The first render uses View's 80-column fallback before the terminal
 	// sends its real size, so the marker is outside the initial source width.
-	if strings.Contains(stripANSI(m.View()), "END_MARKER") {
+	if strings.Contains(stripANSI(m.View().Content), "END_MARKER") {
 		t.Fatal("initial fallback render unexpectedly showed the full source line")
 	}
 
 	m = resize(m, 240, 24)
-	if !strings.Contains(stripANSI(m.View()), "END_MARKER") {
+	if !strings.Contains(stripANSI(m.View().Content), "END_MARKER") {
 		t.Fatal("source stayed truncated after the real window size arrived")
 	}
 }
@@ -500,10 +500,10 @@ func TestModelManualScrollNotOverriddenByReveal(t *testing.T) {
 	m = resize(m, 120, 14)
 
 	// Select pbs.example.test: the reveal scrolls the viewport to it.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // pbs.example.test
-	m.View()
-	revealed := m.viewport.YOffset
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // pbs.example.test
+	m.render()
+	revealed := m.viewport.YOffset()
 	if revealed == 0 {
 		t.Fatalf("precondition: reveal must scroll to pbs.example.test")
 	}
@@ -512,13 +512,13 @@ func TestModelManualScrollNotOverriddenByReveal(t *testing.T) {
 	// the way back to the top, and a render must not snap it back to the
 	// selection.
 	for i := 0; i < 20 && !m.viewport.AtTop(); i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-		m.View() // a render must not override the manual scroll
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+		m.render() // a render must not override the manual scroll
 	}
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d, want 0 after scrolling up past the selection", m.viewport.YOffset)
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d, want 0 after scrolling up past the selection", m.viewport.YOffset())
 	}
-	if !strings.Contains(m.View(), "respond ok") {
+	if !strings.Contains(stripANSI(m.View().Content), "respond ok") {
 		t.Errorf("top of source not visible after scrolling up")
 	}
 }
@@ -555,8 +555,8 @@ func TestModelShowsGlobalOptions(t *testing.T) {
 	}
 
 	// Selecting the global-options row reveals its block in the source pane.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // global options
-	view := m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // global options
+	view := m.View().Content
 	visible := stripANSI(view)
 	if !strings.Contains(visible, "global options") {
 		t.Errorf("view missing the global options label:\n%s", visible)
@@ -582,22 +582,22 @@ func TestModelReturnToDocumentRowScrollsHome(t *testing.T) {
 	m = resize(m, 120, 12)
 
 	// Items: root doc, example.test (line 1), pbs.example.test (line 74).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // pbs.example.test
-	m.View()
-	if m.viewport.YOffset == 0 {
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // pbs.example.test
+	m.render()
+	if m.viewport.YOffset() == 0 {
 		t.Fatalf("precondition: reveal must scroll to pbs.example.test")
 	}
 
 	// Move back up to the root document row: the source must reset home.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // root doc
-	m.View()
-	if m.viewport.YOffset != 0 {
-		t.Errorf("YOffset = %d after returning to the document row, want 0 (home)", m.viewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // root doc
+	m.render()
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("YOffset = %d after returning to the document row, want 0 (home)", m.viewport.YOffset())
 	}
-	if !strings.Contains(stripANSI(m.View()), "respond ok") {
-		t.Errorf("top of source not visible after returning home:\n%s", m.View())
+	if !strings.Contains(stripANSI(m.View().Content), "respond ok") {
+		t.Errorf("top of source not visible after returning home:\n%s", m.View().Content)
 	}
 }
 
@@ -610,14 +610,14 @@ func TestModelPageKeysScrollFullPage(t *testing.T) {
 	state := stateFor(t, "config/Caddyfile", readFile)
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 12)
-	m.View() // load the viewport content
+	m.render() // load the viewport content
 
-	before := m.viewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+	before := m.viewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	// A full page is Height lines (the document row has no reveal target, so
 	// the scroll comes only from the key).
-	if got := m.viewport.YOffset - before; got != m.viewport.Height {
-		t.Errorf("PgDown moved %d lines, want a full page (%d)", got, m.viewport.Height)
+	if got := m.viewport.YOffset() - before; got != m.viewport.Height() {
+		t.Errorf("PgDown moved %d lines, want a full page (%d)", got, m.viewport.Height())
 	}
 }
 
@@ -633,16 +633,16 @@ func TestSourcePaneKeepsAllAvailableRowsAfterTreeExpand(t *testing.T) {
 	})
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // select the site
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // select the site
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
+	_ = m.View().Content
 
 	want := m.paneContentH(m.height) - 2 // source title + separator
 	if want < 1 {
 		want = 1
 	}
-	if m.viewport.Height != want {
-		t.Fatalf("source viewport height = %d, want %d", m.viewport.Height, want)
+	if m.viewport.Height() != want {
+		t.Fatalf("source viewport height = %d, want %d", m.viewport.Height(), want)
 	}
 }
 
@@ -660,7 +660,7 @@ func TestExpandedTreeFitsItsPane(t *testing.T) {
 	})
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 12)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if len(m.items) <= m.paneContentH(m.height)-1 {
 		t.Fatalf("fixture did not overflow the tree before clipping: %d items", len(m.items))
 	}
@@ -671,7 +671,7 @@ func TestExpandedTreeFitsItsPane(t *testing.T) {
 	if got := lipgloss.Height(m.treePane(treeW, paneH)); got != want {
 		t.Fatalf("expanded tree pane height = %d, want %d", got, want)
 	}
-	if got := lipgloss.Height(m.View()); got > m.height {
+	if got := lipgloss.Height(m.View().Content); got > m.height {
 		t.Fatalf("expanded application view height = %d, exceeds terminal height %d", got, m.height)
 	}
 }
@@ -690,9 +690,9 @@ func TestModelNoWriteOperations(t *testing.T) {
 	}
 	state := stateFor(t, "config/Caddyfile", readFile)
 	m := newLoadedModel(t, fakeLoader{state: state})
-	m.View()
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
-	m.View()
+	m.render()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
+	m.render()
 	if len(calls) != 1 {
 		t.Errorf("file reads = %v, want only the config read", calls)
 	}
@@ -778,7 +778,7 @@ func TestModelFooter_GlobalWhenModalClosed(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{"Enter toggle", "? commands"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("global footer should show %q, got:\n%s", want, view)
@@ -799,7 +799,7 @@ func TestModelFooter_ListContext(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
 	m = openDiagnosticsModal(m, diags)
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Enter/+ or → detail") {
 		t.Errorf("list footer should show 'Enter/+ or → detail', got:\n%s", view)
 	}
@@ -821,8 +821,8 @@ func TestModelFooter_DetailContext(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // open detail
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // open detail
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "PgUp/PgDown") {
 		t.Errorf("detail footer should show PgUp/PgDown, got:\n%s", view)
 	}
@@ -843,7 +843,7 @@ func TestModelHeader_WriteModeBadge(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
-	view := m.View()
+	view := m.View().Content
 	if strings.Contains(view, " RO ") {
 		t.Errorf("View should not show RO in write mode:\n%s", view)
 	}
@@ -855,14 +855,13 @@ func TestModelHeader_WriteModeBadge(t *testing.T) {
 // TestModelHeader_BrandVersion verifies that the header shows the
 // application name and the injected version.
 func TestModelHeader_BrandVersion(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "lazycaddy") {
 		t.Errorf("header missing brand label:\n%s", view)
 	}
@@ -877,7 +876,6 @@ func TestModelHeader_BrandVersion(t *testing.T) {
 // TestModelHeader_ResponsiveNarrow verifies that the header keeps its
 // badges on narrow terminals and truncates the path instead of overflowing.
 func TestModelHeader_ResponsiveNarrow(t *testing.T) {
-	withANSIColorProfile(t)
 
 	longPath := "/very/long/path/to/the/caddy/configuration/file/Caddyfile"
 	fs := map[string]string{longPath: "example.test {\n}\n"}
@@ -886,7 +884,7 @@ func TestModelHeader_ResponsiveNarrow(t *testing.T) {
 
 	// Wide window: the full path fits and all badges are present.
 	m = resize(m, 120, 30)
-	wide := stripANSI(m.View())
+	wide := stripANSI(m.View().Content)
 	if !strings.Contains(wide, longPath) {
 		t.Errorf("wide header missing full path:\n%s", wide)
 	}
@@ -899,7 +897,7 @@ func TestModelHeader_ResponsiveNarrow(t *testing.T) {
 	// Narrow window: the raw long path must be gone, but the brand and
 	// state badges remain. No rendered line may exceed the window width.
 	m = resize(m, 40, 24)
-	narrow := stripANSI(m.View())
+	narrow := stripANSI(m.View().Content)
 	if strings.Contains(narrow, longPath) {
 		t.Errorf("narrow header should not contain the raw long path:\n%s", narrow)
 	}
@@ -919,7 +917,6 @@ func TestModelHeader_ResponsiveNarrow(t *testing.T) {
 // render in a dedicated strip above the footer and do not push the header
 // out of place.
 func TestModelStatusStrip_AboveFooter(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
@@ -928,7 +925,7 @@ func TestModelStatusStrip_AboveFooter(t *testing.T) {
 	m = resize(m, 80, 24)
 	m.statusMessage = "✓ saved (backup: config/backups/Caddyfile.bak)"
 
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "✓ saved") {
 		t.Errorf("status message missing from view:\n%s", view)
 	}
@@ -961,7 +958,6 @@ func TestModelStatusStrip_AboveFooter(t *testing.T) {
 // TestModelStatusStrip_WarningMessage verifies that warning messages are
 // surfaced in the status strip and kept out of the footer.
 func TestModelStatusStrip_WarningMessage(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
@@ -970,7 +966,7 @@ func TestModelStatusStrip_WarningMessage(t *testing.T) {
 	m = resize(m, 80, 24)
 	m.statusMessage = "✗ edited document has warnings — not saved"
 
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "✗ edited document has warnings") {
 		t.Errorf("warning message missing from view:\n%s", view)
 	}
@@ -987,7 +983,6 @@ func TestModelStatusStrip_WarningMessage(t *testing.T) {
 // TestModelFooter_StaysCompact verifies that the navigation footer remains
 // on one line at a normal terminal width.
 func TestModelFooter_StaysCompact(t *testing.T) {
-	withANSIColorProfile(t)
 
 	state := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
 		"config/Caddyfile": "example.test {\n}\n",
@@ -997,7 +992,7 @@ func TestModelFooter_StaysCompact(t *testing.T) {
 
 	// Flatten whitespace so the assertions remain independent of surrounding
 	// layout lines.
-	view := strings.Join(strings.Fields(stripANSI(m.View())), " ")
+	view := strings.Join(strings.Fields(stripANSI(m.View().Content)), " ")
 	for _, hint := range []string{"? commands", "Enter toggle"} {
 		if !strings.Contains(view, hint) {
 			t.Errorf("footer missing critical hint %q:\n%s", hint, view)
@@ -1082,8 +1077,8 @@ func TestRevealRange_CentresBlock(t *testing.T) {
 	}
 	m := matcherModel(t, src.String())
 	m = resize(m, 120, 30)
-	_ = m.View()
-	h := m.viewport.Height
+	_ = m.View().Content
+	h := m.viewport.Height()
 	if h < 10 {
 		t.Fatalf("viewport height = %d, want a tall viewport", h)
 	}
@@ -1091,29 +1086,29 @@ func TestRevealRange_CentresBlock(t *testing.T) {
 	// A small block (lines 50-53): centre its midpoint.
 	m.revealRange(50, 53)
 	want := 49 - (h-4)/2
-	if m.viewport.YOffset != want {
-		t.Errorf("small block offset = %d, want %d (centred midpoint)", m.viewport.YOffset, want)
+	if m.viewport.YOffset() != want {
+		t.Errorf("small block offset = %d, want %d (centred midpoint)", m.viewport.YOffset(), want)
 	}
 
 	// A tall block (lines 40-90): show its start with about a third of the
 	// viewport of context above.
 	m.revealRange(40, 90)
 	want = 39 - h/3
-	if m.viewport.YOffset != want {
-		t.Errorf("tall block offset = %d, want %d (start + context)", m.viewport.YOffset, want)
+	if m.viewport.YOffset() != want {
+		t.Errorf("tall block offset = %d, want %d (start + context)", m.viewport.YOffset(), want)
 	}
 
 	// Near the file start: the natural clamp keeps the offset at 0.
 	m.revealRange(1, 4)
-	if m.viewport.YOffset != 0 {
-		t.Errorf("block at the file start = %d, want 0", m.viewport.YOffset)
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("block at the file start = %d, want 0", m.viewport.YOffset())
 	}
 
 	// Near the file end: the natural clamp pins the viewport to the
 	// bottom so the last line stays reachable without blank padding.
 	m.revealRange(290, 300)
 	if !m.viewport.AtBottom() {
-		t.Errorf("block at the file end must clamp to the bottom, YOffset=%d height=%d", m.viewport.YOffset, m.viewport.Height)
+		t.Errorf("block at the file end must clamp to the bottom, YOffset=%d height=%d", m.viewport.YOffset(), m.viewport.Height())
 	}
 }
 
@@ -1126,14 +1121,14 @@ func TestSourceRevealLine_Centred(t *testing.T) {
 	}
 	m := matcherModel(t, src.String())
 	m = resize(m, 120, 30)
-	_ = m.View()
-	h := m.viewport.Height
+	_ = m.View().Content
+	h := m.viewport.Height()
 
 	m.sourceRevealLine = 150
-	_ = m.View()
+	_ = m.View().Content
 	want := 149 - h/2
-	if m.viewport.YOffset != want {
-		t.Errorf("line reveal offset = %d, want %d (centred)", m.viewport.YOffset, want)
+	if m.viewport.YOffset() != want {
+		t.Errorf("line reveal offset = %d, want %d (centred)", m.viewport.YOffset(), want)
 	}
 	if m.sourceRevealLine != 0 {
 		t.Errorf("sourceRevealLine = %d after render, want it consumed", m.sourceRevealLine)
@@ -1141,8 +1136,8 @@ func TestSourceRevealLine_Centred(t *testing.T) {
 
 	// A line near the top clamps to 0.
 	m.sourceRevealLine = 1
-	_ = m.View()
-	if m.viewport.YOffset != 0 {
-		t.Errorf("line 1 reveal offset = %d, want 0", m.viewport.YOffset)
+	_ = m.View().Content
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("line 1 reveal offset = %d, want 0", m.viewport.YOffset())
 	}
 }
