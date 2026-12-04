@@ -377,7 +377,7 @@ func (m *Model) revealInlineFinding() {
 // document source) and does not reuse the temporary status strip for the main
 // summary.
 func (m *Model) inlineReviewView(width, height int) string {
-	paneContentW := width - paneStyle.GetVerticalFrameSize()
+	paneContentW := width - paneStyle.GetHorizontalBorderSize()
 	if paneContentW < 1 {
 		paneContentW = 1
 	}
