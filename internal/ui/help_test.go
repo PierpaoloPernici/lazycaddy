@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestCaddyfileHelpOpensOfficialPage(t *testing.T) {
@@ -20,7 +20,7 @@ func TestCaddyfileHelpOpensOfficialPage(t *testing.T) {
 		gotURL = url
 		return nil
 	})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("help key did not return browser command")
@@ -41,7 +41,7 @@ func TestCaddyfileHelpReportsBrowserFailure(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m.browser = app.BrowserFunc(func(context.Context, string) error { return errors.New("opener failed") })
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlH})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'h', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	updated, _ = m.Update(cmd())
 	m = updated.(*Model)

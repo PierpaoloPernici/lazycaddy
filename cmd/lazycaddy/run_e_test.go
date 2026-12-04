@@ -4,19 +4,27 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 )
 
 // quitAfterFirstUpdate wraps a real Bubble Tea model and quits the program
-// as soon as the first Update has run. It lets the RunE integration test
-// drive the entire command wiring (loader, validator, backup, watcher,
-// monitor, UI model, probe) headlessly: the real model's Init commands run
-// and the first message flows through Update before the program exits.
+// as soon as an application message has been handled. It lets the RunE
+// integration test drive the entire command wiring (loader, validator,
+// backup, watcher, monitor, UI model, probe) headlessly: the real model's
+// Init commands run and their result flows through Update before the program
+// exits.
+//
+// Bubble Tea v2 delivers its own startup messages (color profile, window
+// size, environment) before any command result. Quitting on the first one
+// would end the run while the Init commands are still in flight, which is
+// exactly what the test exists to observe, so a message owned by Bubble Tea
+// never ends the run: only an application message does.
 type quitAfterFirstUpdate struct {
 	inner   tea.Model
 	updated bool
@@ -27,11 +35,22 @@ func (q quitAfterFirstUpdate) Init() tea.Cmd { return q.inner.Init() }
 func (q quitAfterFirstUpdate) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	inner, cmd := q.inner.Update(msg)
 	q.inner = inner
+	if isTeaMessage(msg) {
+		return q, cmd
+	}
 	q.updated = true
 	return q, tea.Sequence(cmd, tea.Quit)
 }
 
-func (q quitAfterFirstUpdate) View() string { return q.inner.View() }
+// isTeaMessage reports whether msg belongs to Bubble Tea itself rather than to
+// the application, which is how the wrapper tells a startup or input message
+// from the result of one of the model's Init commands.
+func isTeaMessage(msg tea.Msg) bool {
+	t := reflect.TypeOf(msg)
+	return t != nil && t.PkgPath() == "charm.land/bubbletea/v2"
+}
+
+func (q quitAfterFirstUpdate) View() tea.View { return q.inner.View() }
 
 // headlessProgram builds a Bubble Tea program over an in-memory input and
 // output (no terminal), wrapping the model so the program quits after the

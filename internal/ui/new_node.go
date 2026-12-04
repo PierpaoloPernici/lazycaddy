@@ -3,8 +3,8 @@ package ui
 import (
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 const (
@@ -79,14 +79,14 @@ func (m *Model) startNewNode() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateNewNodeKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNewNodeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.structuredAddMode == structuredAddNewPicker {
 		return m.updateNewNodePickerKey(msg)
 	}
 	return m.updateNewNodeFormKey(msg)
 }
 
-func (m *Model) updateNewNodePickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNewNodePickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		m.closeStructuredAdd()
@@ -144,7 +144,7 @@ func newNodeFirstField(kind caddyfile.Kind) int {
 	return newNodeNameField
 }
 
-func (m *Model) updateNewNodeFormKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNewNodeFormKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.structuredAddMode = structuredAddNewPicker

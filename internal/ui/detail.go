@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // updateDetailKey handles keys when the diagnostics detail view is
@@ -13,7 +13,7 @@ import (
 // detail was opened from the inline review (→): there they return straight
 // to the review list. PgUp / PgDown and the arrow keys scroll the wrapped
 // message.
-func (m *Model) updateDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateDetailKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q", "left":
 		if m.inlineReviewReturn {
@@ -69,8 +69,8 @@ func (m *Model) syncDetailContent() {
 	if bodyH < 1 {
 		bodyH = 1
 	}
-	m.detailViewport.Width = bodyW
-	m.detailViewport.Height = bodyH
+	m.detailViewport.SetWidth(bodyW)
+	m.detailViewport.SetHeight(bodyH)
 	m.detailViewport.SetContent(m.buildDetailBody(bodyW))
 }
 

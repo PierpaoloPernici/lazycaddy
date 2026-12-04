@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // watchCmd returns a tea.Cmd that blocks on the injected change monitor
@@ -147,7 +147,7 @@ func (m *Model) hasUnsavedEdits() bool {
 // opens the in-memory vs on-disk diff, and keep retains the in-memory
 // version. Esc, q and k always keep; Enter and r always reload; c
 // compares when unsaved edits exist.
-func (m *Model) updateChangeConflictKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateChangeConflictKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q", "k":
 		return m.resolveChangeKeep()

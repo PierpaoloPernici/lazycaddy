@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // TestSearchKey_OpensWithSlashAndCtrlF verifies that both / and Ctrl-F
@@ -20,7 +20,7 @@ func TestSearchKey_OpensWithSlashAndCtrlF(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}) // default searcher
 	m = resize(m, 120, 30)
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Errorf("/ returned a command, want none")
@@ -32,12 +32,12 @@ func TestSearchKey_OpensWithSlashAndCtrlF(t *testing.T) {
 		t.Errorf("search state not reset on open: query=%q results=%d cursor=%d", m.searchQuery, len(m.searchResults), m.searchCursor)
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.searchActive {
 		t.Fatal("searchActive = true after Esc, want false")
 	}
 
-	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
+	updated, _ = m.Update(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if !m.searchActive {
 		t.Fatal("searchActive = false after ctrl+f, want true")
@@ -52,7 +52,7 @@ func TestSearch_DisabledWithoutSearcher(t *testing.T) {
 	}))
 	m := newLoadedModelWithoutSearcher(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
 	if cmd != nil {
 		t.Errorf("/ returned a command without a searcher, want none")
 	}
@@ -73,14 +73,14 @@ func TestSearch_TypingFilters(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if len(m.searchResults) == 0 {
 		t.Fatal("typing 'e' produced no results, want the example.test hits")
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 	if string(m.searchQuery) != "ex" {
 		t.Errorf("searchQuery = %q, want %q", m.searchQuery, "ex")
 	}
@@ -88,7 +88,7 @@ func TestSearch_TypingFilters(t *testing.T) {
 		t.Fatal("query 'ex' produced no results")
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if string(m.searchQuery) != "e" {
 		t.Errorf("searchQuery = %q after backspace, want %q", m.searchQuery, "e")
 	}
@@ -97,7 +97,7 @@ func TestSearch_TypingFilters(t *testing.T) {
 	}
 
 	// Backspace down to an empty query: no results, no crash.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if len(m.searchQuery) != 0 {
 		t.Errorf("searchQuery = %q, want empty after the final backspace", m.searchQuery)
 	}
@@ -115,48 +115,48 @@ func TestSearch_Navigation(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("hit") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if len(m.searchResults) < 10 {
 		t.Fatalf("precondition: %d results, want enough to scroll", len(m.searchResults))
 	}
-	m.View() // render sizes the search viewport and loads the content
+	m.render() // render sizes the search viewport and loads the content
 
 	// Arrow keys move the cursor (vim j/k are ordinary runes now and
 	// would be typed into the query, not navigated).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.searchCursor != 1 {
 		t.Errorf("searchCursor = %d after down, want 1", m.searchCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.searchCursor != 2 {
 		t.Errorf("searchCursor = %d after second down, want 2", m.searchCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.searchCursor != 1 {
 		t.Errorf("searchCursor = %d after up, want 1", m.searchCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.searchCursor != 0 {
 		t.Errorf("searchCursor = %d after second up, want 0", m.searchCursor)
 	}
 	// Clamp at the top.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.searchCursor != 0 {
 		t.Errorf("searchCursor = %d after clamping at the top, want 0", m.searchCursor)
 	}
 
 	// PgDown advances the viewport scroll, PgUp retreats it.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	afterPgDown := m.searchViewport.YOffset
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	afterPgDown := m.searchViewport.YOffset()
 	if afterPgDown <= 0 {
 		t.Errorf("PgDown did not scroll the search viewport: YOffset = %d", afterPgDown)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	if m.searchViewport.YOffset >= afterPgDown {
-		t.Errorf("PgUp did not retreat the search viewport: %d -> %d", afterPgDown, m.searchViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if m.searchViewport.YOffset() >= afterPgDown {
+		t.Errorf("PgUp did not retreat the search viewport: %d -> %d", afterPgDown, m.searchViewport.YOffset())
 	}
 }
 
@@ -171,9 +171,9 @@ func TestSearch_EnterNodeSelectsAndReveals(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("target") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	// Results are occurrence-based: the target.example.test site node and
 	// the nested respond leaf each carry their line, deduplicated against
@@ -184,7 +184,7 @@ func TestSearch_EnterNodeSelectsAndReveals(t *testing.T) {
 	if m.searchResults[0].Kind != app.SearchNode || m.searchResults[0].Node.Name != "target.example.test" {
 		t.Fatalf("hit[0] = %+v, want the target site node hit", m.searchResults[0])
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	if m.searchActive {
 		t.Error("searchActive = true after Enter, want false")
@@ -194,8 +194,8 @@ func TestSearch_EnterNodeSelectsAndReveals(t *testing.T) {
 		t.Errorf("selection = %+v, want the target.example.test node row", sel)
 	}
 	// The render reveals the node range (line 74, below the first screen).
-	m.View()
-	if m.viewport.YOffset == 0 {
+	m.render()
+	if m.viewport.YOffset() == 0 {
 		t.Errorf("viewport YOffset = 0, want the node reveal scrolled past the top")
 	}
 	if !strings.Contains(stripANSI(m.viewport.View()), "target.example.test {") {
@@ -216,9 +216,9 @@ func TestSearch_EnterDocumentSelectsAndRevealsLine(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("padding") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	// The padding lines match no node label, so every result is a plain
 	// content hit carrying its exact line; the first is line 4.
@@ -228,7 +228,7 @@ func TestSearch_EnterDocumentSelectsAndRevealsLine(t *testing.T) {
 	if m.searchResults[0].Kind != app.SearchDocument || m.searchResults[0].Doc == nil || m.searchResults[0].Doc.Path != "config/sites/a.caddy" || m.searchResults[0].Line != 4 {
 		t.Fatalf("hit[0] = %+v, want the first padding content hit on line 4", m.searchResults[0])
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	sel := m.selectedItem()
 	// The line sits outside every tree row (top-level padding), so the
@@ -242,7 +242,7 @@ func TestSearch_EnterDocumentSelectsAndRevealsLine(t *testing.T) {
 	// The render consumes the one-shot reveal and positions the viewport
 	// (the centred reveal clamps to the top for a line this close to the
 	// file start, so the line is visible at the first row).
-	m.View()
+	m.render()
 	if m.sourceRevealLine != 0 {
 		t.Errorf("sourceRevealLine = %d after render, want it consumed", m.sourceRevealLine)
 	}
@@ -262,9 +262,9 @@ func TestSearch_EnterLogOpensDetail(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("from search") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if len(m.searchResults) != 1 {
 		t.Fatalf("results = %d, want the log hit", len(m.searchResults))
@@ -272,7 +272,7 @@ func TestSearch_EnterLogOpensDetail(t *testing.T) {
 	if m.searchResults[0].Kind != app.SearchLog || m.searchResults[0].LogIndex != 0 {
 		t.Fatalf("hit = %+v, want a SearchLog on entry 0", m.searchResults[0])
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	if !m.showLogs {
 		t.Fatal("showLogs = false after activating a log hit, want true")
@@ -299,16 +299,16 @@ func TestSearch_EscClosesWithoutChanges(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}) // no log source: no seeding
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // b.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // b.example.test node
 	beforeCursor := m.cursor
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("example") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 
 	if m.searchActive {
 		t.Error("searchActive = true after Esc, want false")
@@ -335,7 +335,7 @@ func TestSearch_AvailableReadOnly(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Errorf("/ returned a command, want none")
@@ -360,10 +360,10 @@ func TestSearch_DoesNotInterfere(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver, logSrc)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 
 	for _, key := range []rune{'v', 's', 'D', 'r', 'l', 'e'} {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{key}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: key, Text: string(key)})
 	}
 	if formatter.calls != 0 {
 		t.Errorf("formatter.calls = %d while searching, want 0 (v must be inert)", formatter.calls)
@@ -377,8 +377,8 @@ func TestSearch_DoesNotInterfere(t *testing.T) {
 
 	// After Esc the bindings resume. v first (the log view opened by l
 	// would otherwise swallow the next key).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("v must return a command after search closes")
@@ -386,7 +386,7 @@ func TestSearch_DoesNotInterfere(t *testing.T) {
 	if !m.busy {
 		t.Error("busy = false after v, want true")
 	}
-	updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	updated, cmd = m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
 	m = updated.(*Model)
 	if !m.showLogs {
 		t.Fatal("l must open the log view after search closes")
@@ -406,20 +406,20 @@ func TestSearch_FooterUsesCommandPalette(t *testing.T) {
 	// With the default searcher the normal footer remains compact.
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	if strings.Contains(stripANSI(m.View()), "/ search") || !strings.Contains(stripANSI(m.View()), "? commands") {
-		t.Errorf("footer should not list operational search:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "/ search") || !strings.Contains(stripANSI(m.View().Content), "? commands") {
+		t.Errorf("footer should not list operational search:\n%s", m.View().Content)
 	}
 
 	// Without a searcher the key is absent.
 	m2 := newLoadedModelWithoutSearcher(t, fakeLoader{state: state})
 	m2 = resize(m2, 120, 30)
-	if !strings.Contains(stripANSI(m2.View()), "? commands") {
-		t.Errorf("footer missing command-palette hint without a searcher:\n%s", m2.View())
+	if !strings.Contains(stripANSI(m2.View().Content), "? commands") {
+		t.Errorf("footer missing command-palette hint without a searcher:\n%s", m2.View().Content)
 	}
 
 	// While the search modal is open the footer shows the search keys.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{"type to search", "Enter open", "Esc close"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("search footer missing %q:\n%s", want, view)
@@ -433,11 +433,11 @@ func TestSearch_ViewUsesPaletteInputTreatment(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("respond") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{"SEARCH > respond▌", "result(s)", "Enter open", "Esc close"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("search modal missing %q:\n%s", want, view)
@@ -456,12 +456,12 @@ func TestSearch_QueryAcceptsOrdinaryRunes(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 
 	// Type q, j, k and a space: all must land in the query and the modal
 	// must stay open.
 	for _, r := range []rune{'q', 'j', 'k', ' '} {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 		if !m.searchActive {
 			t.Fatalf("search modal closed while typing %q", r)
 		}
@@ -474,13 +474,13 @@ func TestSearch_QueryAcceptsOrdinaryRunes(t *testing.T) {
 	// hit must be found (without the fix the leading q would have closed
 	// the modal).
 	for i := 0; i < len([]rune("qjk ")); i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	}
 	if len(m.searchQuery) != 0 {
 		t.Fatalf("searchQuery = %q, want empty after backspaces", m.searchQuery)
 	}
 	for _, r := range []rune("query.example") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	found := false
 	for _, r := range m.searchResults {
@@ -516,9 +516,9 @@ func TestSearch_CollapsedDocumentStillSearched(t *testing.T) {
 	}
 
 	// A global search must still find the site inside the collapsed file.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("target") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	nodeIdx := -1
 	for i, r := range m.searchResults {
@@ -530,9 +530,9 @@ func TestSearch_CollapsedDocumentStillSearched(t *testing.T) {
 		t.Fatalf("results = %+v, want the node hit of the collapsed document", m.searchResults)
 	}
 	for m.searchCursor != nodeIdx {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The document was expanded so the node row exists and is selected.
 	if m.collapsed[itemKey(m.state.Graph.Documents[1], nil)] {
@@ -543,8 +543,8 @@ func TestSearch_CollapsedDocumentStillSearched(t *testing.T) {
 		t.Errorf("selection = %+v, want the target.example.test node row", sel)
 	}
 	// The render reveals the node range (line 74, below the first screen).
-	m.View()
-	if m.viewport.YOffset == 0 {
+	m.render()
+	if m.viewport.YOffset() == 0 {
 		t.Errorf("viewport YOffset = 0, want the node reveal")
 	}
 	if !strings.Contains(stripANSI(m.viewport.View()), "target.example.test {") {
@@ -558,8 +558,8 @@ func TestSearch_QuitKey(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("ctrl+c in search did not request quit")
@@ -645,7 +645,7 @@ func TestSearch_ViewSizing(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 
 	for _, size := range []struct{ w, h int }{{0, 10}, {10, 0}, {2, 2}, {30, 8}, {120, 60}} {
 		if got := m.searchView(size.w, size.h); got == "" {
@@ -665,20 +665,20 @@ func TestSearch_ViewSizing(t *testing.T) {
 	m.syncSearchViewport(60, 2)
 	m.searchCursor = 3
 	m.revealSearchCursor()
-	if m.searchViewport.YOffset == 0 {
+	if m.searchViewport.YOffset() == 0 {
 		t.Error("revealSearchCursor did not scroll a cursor past the viewport")
 	}
-	down := m.searchViewport.YOffset
+	down := m.searchViewport.YOffset()
 	m.searchCursor = 0
 	m.revealSearchCursor()
-	if m.searchViewport.YOffset >= down {
-		t.Errorf("revealSearchCursor did not scroll a cursor above the viewport (%d -> %d)", down, m.searchViewport.YOffset)
+	if m.searchViewport.YOffset() >= down {
+		t.Errorf("revealSearchCursor did not scroll a cursor above the viewport (%d -> %d)", down, m.searchViewport.YOffset())
 	}
 
 	// A one-column viewport clamps the row text width.
 	m.syncSearchViewport(1, 5)
-	if m.searchViewport.Width != 1 {
-		t.Errorf("syncSearchViewport(1, 5) width = %d, want 1", m.searchViewport.Width)
+	if m.searchViewport.Width() != 1 {
+		t.Errorf("syncSearchViewport(1, 5) width = %d, want 1", m.searchViewport.Width())
 	}
 }
 
@@ -694,23 +694,23 @@ func TestSearch_CommentHitSelectsCommentRow(t *testing.T) {
 	state := stateFor(t, "Caddyfile", fsReader(map[string]string{"Caddyfile": src}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	_ = m.View()
+	_ = m.View().Content
 
 	// Move the cursor deep (the second site) so the jump is observable.
 	for m.selectedItem() == nil || m.selectedItem().label != "other.test" {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	before := m.cursor
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("grafana") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	// Both comment hits are content hits (comments are not nodes).
 	if len(m.searchResults) != 2 {
 		t.Fatalf("results = %d, want the two comment line hits", len(m.searchResults))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	sel := m.selectedItem()
 	if sel == nil || sel.comment == nil || sel.label != "lines 1–1" {
@@ -723,7 +723,7 @@ func TestSearch_CommentHitSelectsCommentRow(t *testing.T) {
 		t.Errorf("sourceRevealLine = %d, want 1 (the comment line)", m.sourceRevealLine)
 	}
 	// The source pane identifies the comment selection.
-	_ = m.View()
+	_ = m.View().Content
 	if !strings.Contains(m.sourceTitle, "comment (lines 1-1)") {
 		t.Errorf("source title = %q, want the comment line span", m.sourceTitle)
 	}
@@ -737,16 +737,16 @@ func TestSearch_CommentInsideBlockSelectsBlock(t *testing.T) {
 	state := stateFor(t, "Caddyfile", fsReader(map[string]string{"Caddyfile": src}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	_ = m.View()
+	_ = m.View().Content
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("inner note") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if len(m.searchResults) != 1 {
 		t.Fatalf("results = %d, want the inner comment hit", len(m.searchResults))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	sel := m.selectedItem()
 	if sel == nil || !sel.hasNode || sel.node.Name != "example.test" {

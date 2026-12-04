@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/runtime"
 	"github.com/PierpaoloPernici/lazycaddy/internal/tls"
@@ -67,8 +67,8 @@ func TestRuntimeView_Title(t *testing.T) {
 
 func TestRevealRuntimeCursor(t *testing.T) {
 	m := &Model{}
-	m.runtimeViewport.Height = 10
-	m.runtimeViewport.Width = 10
+	m.runtimeViewport.SetHeight(10)
+	m.runtimeViewport.SetWidth(10)
 	m.runtimeViewport.SetContent("a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n")
 	m.runtimeCursor = 5
 	m.revealRuntimeCursor()
@@ -98,12 +98,12 @@ func TestTLSView_Title(t *testing.T) {
 
 func TestUpdateTLSKey_Navigation(t *testing.T) {
 	m := &Model{tlsCerts: []tls.Certificate{{Subject: "a"}, {Subject: "b"}}, tlsState: tls.FetchAvailable}
-	m.tlsViewport.Height = 10
-	m.tlsViewport.Width = 10
+	m.tlsViewport.SetHeight(10)
+	m.tlsViewport.SetWidth(10)
 	m.tlsViewport.SetContent("a\nb\nc\n")
 	m.tlsCursor = 0
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
 }

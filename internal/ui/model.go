@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/backup"
@@ -743,17 +743,17 @@ func New(loader app.Loader, formatter app.Formatter, saver app.Saver, reloader a
 		searcher:             searcher,
 		version:              version,
 		collapsed:            map[string]bool{},
-		viewport:             viewport.New(1, 1),
-		detailViewport:       viewport.New(1, 1),
-		diffViewport:         viewport.New(1, 1),
-		logViewport:          viewport.New(1, 1),
-		logDetailViewport:    viewport.New(1, 1),
-		searchViewport:       viewport.New(1, 1),
-		backupViewport:       viewport.New(1, 1),
-		errorHistoryViewport: viewport.New(1, 1),
-		commandViewport:      viewport.New(1, 1),
-		runtimeViewport:      viewport.New(1, 1),
-		tlsViewport:          viewport.New(1, 1),
+		viewport:             viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		detailViewport:       viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		diffViewport:         viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		logViewport:          viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		logDetailViewport:    viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		searchViewport:       viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		backupViewport:       viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		errorHistoryViewport: viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		commandViewport:      viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		runtimeViewport:      viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
+		tlsViewport:          viewport.New(viewport.WithWidth(1), viewport.WithHeight(1)),
 		logFollow:            true,
 		clipboard:            clipboard,
 		monitor:              monitor,

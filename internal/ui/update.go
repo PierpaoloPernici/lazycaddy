@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Update implements tea.Model.
@@ -61,7 +61,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleBackupCompare(msg)
 	case rollbackResultMsg:
 		return m.handleRollbackResult(msg)
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		return m.updateKey(msg)
 	case tea.MouseMsg:
 		return m.updateMouse(msg)
@@ -127,7 +127,7 @@ func (m *Model) handleLogTail(msg logTailMsg) (tea.Model, tea.Cmd) {
 	return m, m.logPollCmd()
 }
 
-func (m *Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// The log filter modal takes precedence over the log view.
 	if m.showLogFilter {
 		return m.updateLogFilterKey(msg)
@@ -239,7 +239,9 @@ func (m *Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.cursor < len(m.items)-1 {
 			m.cursor++
 		}
-	case "enter", " ":
+	// Bubble Tea v2 reports the space bar as "space": KeyPressMsg.String()
+	// no longer returns the literal space character.
+	case "enter", "space":
 		return m.runCommand(commandToggleBranch)
 	case "left":
 		m.collapseOrExpand(false)

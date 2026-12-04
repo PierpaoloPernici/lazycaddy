@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func pendingEditVerb(pe *pendingEdit) string {
@@ -89,7 +89,7 @@ func (m *Model) startSave() (tea.Model, tea.Cmd) {
 // is open. Enter confirms (closes the modal and starts the async
 // save); Esc and q cancel. Cancelling an editor edit also discards the
 // pending edit, since the operator declined to apply it.
-func (m *Model) updateSaveConfirmKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateSaveConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.closeSaveConfirm()
@@ -402,7 +402,7 @@ func (m *Model) startReload() (tea.Model, tea.Cmd) {
 // updateReloadConfirmKey handles keys when the reload-confirmation
 // modal is open. Enter confirms (closes the modal and starts the async
 // reload); Esc and q cancel.
-func (m *Model) updateReloadConfirmKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateReloadConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.closeReloadConfirm()

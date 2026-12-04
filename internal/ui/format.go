@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
-func (m *Model) updateDiagnosticsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateDiagnosticsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// The detail view takes precedence over the list view.
 	if m.showDetail {
 		return m.updateDetailKey(msg)
@@ -258,7 +258,7 @@ func (m *Model) diagnosticDetailView(width, height int) string {
 	// (e.g. the terminal was resized while the detail view was
 	// open). Re-syncing resets the scroll; doing it on every
 	// render would make PgUp / PgDown unusable.
-	if m.detailViewport.Height != bodyH {
+	if m.detailViewport.Height() != bodyH {
 		m.syncDetailContent()
 	}
 

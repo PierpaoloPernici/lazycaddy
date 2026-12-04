@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/backup"
@@ -34,12 +34,12 @@ func TestDiagnosticsModal_RightOpensDetailLeftBack(t *testing.T) {
 	}
 
 	// → opens the detail for the selected diagnostic.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 	if !m.showDetail {
 		t.Fatal("Right should open the diagnostic detail")
 	}
 	// ← returns to the list; the modal stays open.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyLeft})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
 	if m.showDetail {
 		t.Error("showDetail = true after Left from detail, want false")
 	}
@@ -47,7 +47,7 @@ func TestDiagnosticsModal_RightOpensDetailLeftBack(t *testing.T) {
 		t.Error("showDiagnostics = false after Left from detail, want true")
 	}
 	// ← from the list closes the modal.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyLeft})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
 	if m.showDiagnostics {
 		t.Error("showDiagnostics = true after Left from list, want false")
 	}
@@ -68,17 +68,17 @@ func TestLogView_RightOpensDetailLeftBack(t *testing.T) {
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
 	if !m.showLogs {
 		t.Fatal("log view not open")
 	}
 	// → opens the detail (alias for Enter).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 	if !m.logDetailOpen {
 		t.Fatal("Right should open the log entry detail")
 	}
 	// ← returns to the log list; the viewer stays open.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyLeft})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
 	if m.logDetailOpen {
 		t.Error("logDetailOpen = true after Left from detail, want false")
 	}
@@ -104,7 +104,7 @@ func TestBackups_RightOpensCompare(t *testing.T) {
 	if !m.showBackups {
 		t.Fatal("showBackups = false after B")
 	}
-	updated, cmd := m.updateBackupsKey(tea.KeyMsg{Type: tea.KeyRight})
+	updated, cmd := m.updateBackupsKey(tea.KeyPressMsg{Code: tea.KeyRight})
 	rm := updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Right on a backup should return the compare command")

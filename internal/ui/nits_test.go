@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
@@ -72,7 +72,7 @@ func TestFormatValidateFailureRecorded(t *testing.T) {
 	}
 	formatter := &fakeFormatter{diagnostics: diags, err: errors.New("caddy exit 1")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
 
 	if len(m.errorHistory) == 0 {
@@ -96,7 +96,7 @@ func TestFormatValidateInfrastructureErrorRecorded(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{err: errors.New("caddy exit 1")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
 
 	if len(m.errorHistory) == 0 {
@@ -118,11 +118,11 @@ func TestUnsavedConfirm_ReadOnlySaveKeepsModal(t *testing.T) {
 	m = resize(m, 120, 30)
 	m.workingBytes = []byte("changed\n")
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt closed after s, want it to stay (read-only save cannot proceed)")
 	}
@@ -133,7 +133,7 @@ func TestUnsavedConfirm_ReadOnlySaveKeepsModal(t *testing.T) {
 		t.Fatal("quit = true, want to stay in the app")
 	}
 	// The operator can still discard or cancel.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'd', Text: "d"})
 	if !m.quit {
 		t.Fatal("discard from the kept modal did not quit")
 	}
@@ -155,11 +155,11 @@ func TestUnsavedConfirm_NotValidatedSaveKeepsModal(t *testing.T) {
 	m.workingBytes = []byte("changed\n")
 	m.workingValidated = false
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt closed after s, want it to stay (working copy not validated)")
 	}
@@ -184,9 +184,9 @@ func TestModelDiff_EmptyDiffNoChangesTitle(t *testing.T) {
 	m = resize(m, 80, 24)
 	// Select the imported document; its on-disk bytes match the loaded
 	// source, so the diff is empty.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("showDiff = false, want the empty-diff modal")
 	}
@@ -196,7 +196,7 @@ func TestModelDiff_EmptyDiffNoChangesTitle(t *testing.T) {
 	if strings.Contains(m.diffTitle, "Diff current changes") {
 		t.Errorf("diffTitle = %q, must not claim 'Diff current changes'", m.diffTitle)
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "no changes") {
 		t.Errorf("empty diff missing the 'no changes' body:\n%s", view)
 	}
@@ -222,13 +222,13 @@ func TestModelDiff_HunkMarker(t *testing.T) {
 	m.syncDiffContent()
 
 	// Cursor starts on the first hunk; its header carries the marker.
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "> @@ -1,1 +1,1 @@") {
 		t.Errorf("first hunk missing the marker:\n%s", view)
 	}
 	// Moving to the second hunk moves the marker.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
-	view = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'n', Text: "n"})
+	view = m.View().Content
 	if !strings.Contains(view, "> @@ -5,1 +5,1 @@") {
 		t.Errorf("second hunk missing the marker after n:\n%s", view)
 	}

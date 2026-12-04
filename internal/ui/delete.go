@@ -3,10 +3,10 @@ package ui
 import (
 	"context"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // startDelete begins the delete workflow for the selected node: the node's

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/runtime"
 )
@@ -158,7 +158,7 @@ func (m *Model) refreshRuntimeDashboard() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(m.runtimeConfigFetchCmd(), m.runtimeUpstreamFetchCmd())
 }
 
-func (m *Model) updateRuntimeKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateRuntimeKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "I":
 		m.showRuntime = false
@@ -208,10 +208,10 @@ func (m *Model) updateRuntimeKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) revealRuntimeCursor() {
-	if m.runtimeCursor < m.runtimeViewport.YOffset {
+	if m.runtimeCursor < m.runtimeViewport.YOffset() {
 		m.runtimeViewport.SetYOffset(m.runtimeCursor)
-	} else if m.runtimeCursor >= m.runtimeViewport.YOffset+m.runtimeViewport.Height {
-		m.runtimeViewport.SetYOffset(m.runtimeCursor - m.runtimeViewport.Height + 1)
+	} else if m.runtimeCursor >= m.runtimeViewport.YOffset()+m.runtimeViewport.Height() {
+		m.runtimeViewport.SetYOffset(m.runtimeCursor - m.runtimeViewport.Height() + 1)
 	}
 }
 
@@ -258,7 +258,7 @@ func (m *Model) runtimeView(width, height int) string {
 	m.syncRuntimeViewport(width, height)
 	content := m.runtimeViewport.View()
 	if spans, ok := m.selectionSpans(textPaneRuntime); ok {
-		content = renderSelectionOverlay(content, m.runtimeViewport.Width, m.runtimeViewport.Height, spans)
+		content = renderSelectionOverlay(content, m.runtimeViewport.Width(), m.runtimeViewport.Height(), spans)
 	}
 	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
 }
@@ -272,8 +272,8 @@ func (m *Model) syncRuntimeViewport(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.runtimeViewport.Width = contentW
-	m.runtimeViewport.Height = contentH
+	m.runtimeViewport.SetWidth(contentW)
+	m.runtimeViewport.SetHeight(contentH)
 
 	var b strings.Builder
 	// Section 1: Runtime probe (always available, even when Admin API is down).

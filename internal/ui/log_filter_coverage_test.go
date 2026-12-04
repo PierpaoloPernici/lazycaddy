@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
@@ -88,25 +88,25 @@ func TestLogFilter_Modal(t *testing.T) {
 	// Test updateLogFilterKey
 	m.openLogFilter()
 	m.logFilterQuery = []rune("a")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("b")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'b', Text: "b"})
 	if string(m.logFilterQuery) != "ab" {
 		t.Errorf("typing failed: %q", m.logFilterQuery)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if string(m.logFilterQuery) != "a" {
 		t.Errorf("backspace failed")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlU})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
 	if len(m.logFilterQuery) != 0 {
 		t.Error("Ctrl-U should clear")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showLogFilter {
 		t.Error("Esc should close")
 	}
 	m.openLogFilter()
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.showLogFilter {
 		t.Error("Enter should apply and close")
 	}

@@ -5,9 +5,9 @@ import (
 	"image/color"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/cellbuf"
 )
 
@@ -416,9 +416,9 @@ func (m *Model) closeCommandPalette() {
 	m.commandViewport.SetContent("")
 }
 
-func (m *Model) updateCommandPaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Type == tea.KeyRunes && len(msg.Runes) > 0 {
-		m.commandQuery = append(m.commandQuery, msg.Runes...)
+func (m *Model) updateCommandPaletteKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if len(msg.Text) > 0 {
+		m.commandQuery = append(m.commandQuery, []rune(msg.Text)...)
 		m.commandCursor = 0
 		return m, nil
 	}
@@ -554,14 +554,14 @@ func (m *Model) isCommandVisible(cmd uiCommand) bool {
 }
 
 func (m *Model) revealCommandCursor() {
-	if m.commandCursor < 0 || m.commandCursor >= len(m.commandLineOffsets) || m.commandViewport.Height < 1 {
+	if m.commandCursor < 0 || m.commandCursor >= len(m.commandLineOffsets) || m.commandViewport.Height() < 1 {
 		return
 	}
 	line := m.commandLineOffsets[m.commandCursor]
-	if line < m.commandViewport.YOffset {
+	if line < m.commandViewport.YOffset() {
 		m.commandViewport.SetYOffset(line)
-	} else if line >= m.commandViewport.YOffset+m.commandViewport.Height {
-		m.commandViewport.SetYOffset(line - m.commandViewport.Height + 1)
+	} else if line >= m.commandViewport.YOffset()+m.commandViewport.Height() {
+		m.commandViewport.SetYOffset(line - m.commandViewport.Height() + 1)
 	}
 }
 
@@ -632,8 +632,8 @@ func (m *Model) syncCommandViewport(width, height int, commands []uiCommand) {
 	if height < 1 {
 		height = 1
 	}
-	m.commandViewport.Width = contentW
-	m.commandViewport.Height = height
+	m.commandViewport.SetWidth(contentW)
+	m.commandViewport.SetHeight(height)
 	m.commandLineOffsets = make([]int, 0, len(commands))
 	var content strings.Builder
 	lineNo := 0

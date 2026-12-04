@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -19,7 +19,7 @@ func matcherModel(t *testing.T, src string) *Model {
 	fs := fsReader(map[string]string{"config/Caddyfile": src})
 	loader := app.NewLoader(config.Settings{ConfigPath: "config/Caddyfile", ReadOnly: true}, fs)
 	m := newLoadedModel(t, loader)
-	_ = m.View()
+	_ = m.View().Content
 	if m.sourceDoc == nil {
 		t.Fatal("source pane has no document after render")
 	}
@@ -33,7 +33,7 @@ func TestGotoMatcher_CyclesOccurrences(t *testing.T) {
 	src := "example.test {\n\t@api path /api/*\n\treverse_proxy @api localhost:8080\n\thandle @api {\n\t\trespond ok\n\t}\n}\n"
 	m := matcherModel(t, src)
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if m.matcherNav == nil {
 		t.Fatal("matcherNav not started after g")
 	}
@@ -45,20 +45,20 @@ func TestGotoMatcher_CyclesOccurrences(t *testing.T) {
 		t.Errorf("sourceRevealLine = %d, want 2 (the definition line)", m.sourceRevealLine)
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	assertMatcher(t, m, "ref", 2)
 	if m.sourceRevealLine != 3 {
 		t.Errorf("sourceRevealLine = %d, want 3 (reverse_proxy line)", m.sourceRevealLine)
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	assertMatcher(t, m, "ref", 3)
 	if m.sourceRevealLine != 4 {
 		t.Errorf("sourceRevealLine = %d, want 4 (handle line)", m.sourceRevealLine)
 	}
 
 	// Wrapping returns to the first occurrence.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	assertMatcher(t, m, "def", 1)
 }
 
@@ -85,7 +85,7 @@ func assertMatcher(t *testing.T, m *Model, kind string, idx int) {
 func TestGotoMatcher_NoDocument(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\trespond ok\n}\n")
 	m.sourceDoc = nil
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if m.matcherNav != nil {
 		t.Fatal("matcherNav should stay nil with no document")
 	}
@@ -98,7 +98,7 @@ func TestGotoMatcher_NoDocument(t *testing.T) {
 // matchers reports it and clears any previous session.
 func TestGotoMatcher_NoMatchers(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\treverse_proxy localhost:8080\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if m.matcherNav != nil {
 		t.Fatal("matcherNav should stay nil with no named matchers")
 	}
@@ -112,13 +112,13 @@ func TestGotoMatcher_NoMatchers(t *testing.T) {
 // list instead of indexing into a stale session.
 func TestGotoMatcher_SessionRebuildsOnDifferentDocument(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\t@api path /api/*\n\treverse_proxy @api localhost:8080\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	firstPath := m.matcherNav.docPath
 
 	// Switching the source pane to a different document invalidates the
 	// session; the next press must rebuild from the current document.
 	m.matcherNav.docPath = "config/other"
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if m.matcherNav == nil {
 		t.Fatal("matcherNav was cleared unexpectedly")
 	}
@@ -163,11 +163,11 @@ func TestMatcherStatusFeedback(t *testing.T) {
 // the palette and gated on a selected document.
 func TestCommandPalette_GotoMatcher(t *testing.T) {
 	m := matcherModel(t, "example.test {\n\t@api path /api/***\n}\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	// Scroll the palette catalog down past the source section: the
 	// navigation section sits directly below it in the catalog order.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Goto matcher (next)") {
 		t.Errorf("palette should list the matcher command, got:\n%s", view)
 	}
@@ -203,7 +203,7 @@ func TestGotoMatcher_RevealsLeafRef(t *testing.T) {
 	// Advance through occurrences (def @api, handle @api refs, respond @api
 	// ref) until the source reveal lands on the respond leaf line.
 	for i := 0; i < 10; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 		if m.sourceRevealLine == 4 {
 			break
 		}
@@ -281,7 +281,7 @@ func TestGotoMatcher_InvalidatesOnSamePathReload(t *testing.T) {
 	srcBefore := "example.test {\n\t@old path /old/*\n\trespond @old ok\n}\n"
 	srcAfter := "example.test {\n\t@new path /new/*\n\trespond @new ok\n}\n"
 	m := matcherModel(t, srcBefore)
-	_ = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	_ = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if m.matcherNav == nil || len(m.matcherNav.refs) == 0 {
 		t.Fatal("session not initialized on the first press")
 	}
@@ -296,7 +296,7 @@ func TestGotoMatcher_InvalidatesOnSamePathReload(t *testing.T) {
 	reloaded.Path = m.matcherNav.docPath
 	m.sourceDoc = reloaded
 
-	_ = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+	_ = keyPress(t, m, tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if m.matcherNav == nil {
 		t.Fatal("session cleared after the reload press")
 	}

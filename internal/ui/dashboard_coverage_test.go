@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -22,7 +22,7 @@ func TestRuntimeDashboard_StaleVsUnavailable(t *testing.T) {
 	m.tlsFetcher = app.TLSFetcherFunc(func(ctx context.Context) ([]tls.Certificate, error) { return nil, nil })
 	m = resize(m, 120, 30)
 	// Open runtime dashboard
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	if !m.showRuntime {
 		t.Fatal("showRuntime not open after I")
 	}
@@ -40,7 +40,7 @@ func TestRuntimeDashboard_StaleVsUnavailable(t *testing.T) {
 	m2 := newLoadedModel(t, fakeLoader{state: state})
 	m2.configFetcher = app.ConfigFetcherFunc(func(ctx context.Context) ([]byte, error) { return nil, errors.New("fail") })
 	m2 = resize(m2, 120, 30)
-	m2 = keyPress(t, m2, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m2 = keyPress(t, m2, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	m2.handleConfigFetchResult(configFetchResultMsg{Err: errors.New("fail"), Gen: m2.runtimeConfigGen})
 	if m2.runtimeConfigState != runtime.FetchUnavailable {
 		t.Errorf("empty+error should be unavailable, got %v", m2.runtimeConfigState)
@@ -52,7 +52,7 @@ func TestRuntimeDashboard_GenerationIgnored(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m.configFetcher = app.ConfigFetcherFunc(func(ctx context.Context) ([]byte, error) { return []byte(`{}`), nil })
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	oldGen := m.runtimeConfigGen
 	// Send result with old gen (simulate slow fetch)
 	m.runtimeConfigGen++
@@ -68,9 +68,9 @@ func TestRuntimeDashboard_ToggleInvalidates(t *testing.T) {
 	m.configFetcher = app.ConfigFetcherFunc(func(ctx context.Context) ([]byte, error) { return []byte(`{}`), nil })
 	m.upstreamFetcher = app.UpstreamFetcherFunc(func(ctx context.Context) ([]runtime.Upstream, error) { return nil, nil })
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	gen1 := m.runtimeConfigGen
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showRuntime {
 		t.Error("should close")
 	}
@@ -78,9 +78,9 @@ func TestRuntimeDashboard_ToggleInvalidates(t *testing.T) {
 		t.Errorf("Gen not incremented on close")
 	}
 	// Switching to TLS should invalidate runtime
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	genBefore := m.runtimeConfigGen
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("T")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'T', Text: "T"})
 	if m.runtimeConfigGen != genBefore+1 {
 		t.Errorf("switching to TLS should invalidate runtime Gen")
 	}
@@ -91,7 +91,7 @@ func TestRuntimeDashboard_UpstreamStaleWithEmptySuccess(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m.upstreamFetcher = app.UpstreamFetcherFunc(func(ctx context.Context) ([]runtime.Upstream, error) { return []runtime.Upstream{}, nil })
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	m.handleUpstreamFetchResult(upstreamFetchResultMsg{Upstreams: []runtime.Upstream{}, Err: nil, Gen: m.runtimeUpstreamGen})
 	if !m.runtimeUpstreamHasFetched {
 		t.Error("empty success should set hasFetched")
@@ -109,7 +109,7 @@ func TestTLSDashboard_StaleAndGeneration(t *testing.T) {
 		return []tls.Certificate{{Subject: "a"}}, nil
 	})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("T")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'T', Text: "T"})
 	m.handleTLSFetchResult(tlsFetchResultMsg{Certs: []tls.Certificate{{Subject: "a"}}, Gen: m.tlsGen})
 	if m.tlsState != tls.FetchAvailable || !m.tlsHasFetched {
 		t.Errorf("TLS should be available")
@@ -139,14 +139,14 @@ func TestRuntimeDashboard_NavigationWithManyUpstreams(t *testing.T) {
 		return ups, nil
 	})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	m.handleUpstreamFetchResult(upstreamFetchResultMsg{Upstreams: make([]runtime.Upstream, 50), Gen: m.runtimeUpstreamGen})
 	if m.runtimeLineCount() != 50 {
 		t.Errorf("runtimeLineCount = %d, want 50", m.runtimeLineCount())
 	}
 	// Navigate down should be able to reach the last element
 	for i := 0; i < 60; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if m.runtimeCursor != 49 {
 		t.Errorf("cursor = %d, want 49", m.runtimeCursor)
@@ -192,33 +192,33 @@ func TestRuntimeDashboard_RefreshAndToggle(t *testing.T) {
 	if _, cmd := m.refreshRuntimeDashboard(); cmd != nil {
 		t.Error("refresh when not open should be nil")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	_, cmd := m.refreshRuntimeDashboard()
 	if cmd == nil {
 		t.Error("refresh when open should return cmd")
 	}
 	// Toggle close
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	if m.showRuntime {
 		t.Error("should close")
 	}
 	// Test updateRuntimeKey navigation
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("I")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'I', Text: "I"})
 	m.handleUpstreamFetchResult(upstreamFetchResultMsg{Upstreams: []runtime.Upstream{{Address: "a"}, {Address: "b"}}, Gen: m.runtimeUpstreamGen})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'y', Text: "y"})
 	// Test TLS refresh
 	m2 := newLoadedModel(t, fakeLoader{state: state})
 	m2.tlsFetcher = app.TLSFetcherFunc(func(ctx context.Context) ([]tls.Certificate, error) { return nil, nil })
 	m2 = resize(m2, 120, 30)
-	m2 = keyPress(t, m2, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("T")})
+	m2 = keyPress(t, m2, tea.KeyPressMsg{Code: 'T', Text: "T"})
 	if _, cmd := m2.refreshTLSDashboard(); cmd == nil {
 		t.Error("TLS refresh should return cmd")
 	}
-	m2 = keyPress(t, m2, tea.KeyMsg{Type: tea.KeyDown})
-	m2 = keyPress(t, m2, tea.KeyMsg{Type: tea.KeyUp})
+	m2 = keyPress(t, m2, tea.KeyPressMsg{Code: tea.KeyDown})
+	m2 = keyPress(t, m2, tea.KeyPressMsg{Code: tea.KeyUp})
 }
 
 func TestLiveSummary(t *testing.T) {

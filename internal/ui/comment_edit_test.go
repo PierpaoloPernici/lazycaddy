@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
@@ -32,9 +32,9 @@ func TestEditorEdit_CommentGroupRangeAndReanchor(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	// Select the header comment leaf: doc, example.test, comments branch.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	sel := m.selectedItem()
 	if sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
@@ -50,7 +50,7 @@ func TestEditorEdit_CommentGroupRangeAndReanchor(t *testing.T) {
 		t.Fatal("comment edit must open the diff modal")
 	}
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the diff must return a save command")
@@ -91,7 +91,7 @@ func TestEditorEdit_CommentRejectsNonCommentContent(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
@@ -128,7 +128,7 @@ func TestEditorEdit_CommentCancelled(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	done := pressEditorKey(t, m)
 	m.Update(done)
@@ -147,7 +147,7 @@ func TestEditorEdit_CommentsBranchNotEditable(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: commentState(t)}, editor)
 	m = resize(m, 120, 30)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	sel := m.selectedItem()
 	if sel.label != "comments (3)" {
@@ -156,7 +156,7 @@ func TestEditorEdit_CommentsBranchNotEditable(t *testing.T) {
 	if m.canEditSelection() {
 		t.Error("canEditSelection must be false on the comments branch row")
 	}
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")}); cmd != nil {
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"}); cmd != nil {
 		t.Error("e on the comments branch must not launch an editor")
 	}
 	if editor.prepareCalls != 0 {
@@ -184,7 +184,7 @@ func TestEditorEdit_CommentShortenedKeepsFollowingBlock(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
@@ -216,7 +216,7 @@ func TestEditorEdit_CommentLengthenedNonCommentRejected(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
@@ -244,13 +244,13 @@ func TestEditorError_ClearsCommentState(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
 	}
 	// First round-trip: a comment edit whose Prepare fails.
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	msg := cmd()
 	errMsg, ok := msg.(editorErrorMsg)
 	if !ok {
@@ -271,7 +271,7 @@ func TestEditorError_ClearsCommentState(t *testing.T) {
 	}
 	// Back to the site block row: leaf, comments branch, example.test.
 	for i := 0; i < 2; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	}
 	if sel := m.selectedItem(); !sel.hasNode {
 		t.Fatalf("expected the site block, got %q", sel.label)
@@ -336,12 +336,12 @@ func TestCommentInsert_PrepareErrorClearsState(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 3; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
 	}
-	updated, launch := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	updated, launch := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	m = updated.(*Model)
 	msg := launch()
 	errMsg, ok := msg.(editorErrorMsg)

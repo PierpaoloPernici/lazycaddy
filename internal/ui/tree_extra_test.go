@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -154,7 +154,7 @@ func TestTree_LeafSourceStillVisible(t *testing.T) {
 	// must appear in the source pane.
 	m = expandAll(m)
 	m.cursor = 2
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{
 		"example.test {",
 		"handle /api/* {",
@@ -192,7 +192,7 @@ func TestTree_NestedNodeExpandCollapse(t *testing.T) {
 
 	// Enter collapses the branch: reverse_proxy (its only structural
 	// child) disappears; header_up stays hidden in both states.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if len(m.items) != 7 {
 		t.Errorf("items = %d after Enter, want 7 (reverse_proxy hidden)", len(m.items))
 	}
@@ -207,7 +207,7 @@ func TestTree_NestedNodeExpandCollapse(t *testing.T) {
 	}
 
 	// Right expands it again.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 	if len(m.items) != 8 {
 		t.Errorf("items = %d after Right, want 8 (reverse_proxy visible again)", len(m.items))
 	}
@@ -219,20 +219,20 @@ func TestTree_NestedNodeExpandCollapse(t *testing.T) {
 	}
 
 	// Left collapses; a second Left is a no-op; Space expands.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyLeft})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyLeft})
 	if len(m.items) != 7 {
 		t.Errorf("items = %d after Left, want 7", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyLeft}) // already collapsed: no-op
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyLeft}) // already collapsed: no-op
 	if len(m.items) != 7 {
 		t.Errorf("items = %d after second Left, want 7 (no-op)", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeySpace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeySpace})
 	if len(m.items) != 8 {
 		t.Errorf("items = %d after Space, want 8 (Space expands)", len(m.items))
 	}
 	// Right on an already-expanded row is a no-op.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 	if len(m.items) != 8 {
 		t.Errorf("items = %d after Right on expanded row, want 8 (no-op)", len(m.items))
 	}
@@ -264,11 +264,11 @@ func TestTree_EnterSpaceOnRowsWithoutChildren(t *testing.T) {
 		t.Fatalf("precondition: items = %d, want 8", len(m.items))
 	}
 
-	for _, key := range []tea.KeyMsg{
-		{Type: tea.KeyEnter},
-		{Type: tea.KeySpace},
-		{Type: tea.KeyLeft},
-		{Type: tea.KeyRight},
+	for _, key := range []tea.KeyPressMsg{
+		{Code: tea.KeyEnter},
+		{Code: tea.KeySpace},
+		{Code: tea.KeyLeft},
+		{Code: tea.KeyRight},
 	} {
 		m = keyPress(t, m, key)
 	}
@@ -284,11 +284,11 @@ func TestTree_EnterSpaceOnRowsWithoutChildren(t *testing.T) {
 
 	// The document row (a root branch with visible children) still toggles.
 	m.cursor = 0
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeySpace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeySpace})
 	if len(m.items) != 3 {
 		t.Errorf("items = %d after Space on the root document, want 3 (root + imported doc + its site)", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeySpace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeySpace})
 	if len(m.items) != 8 {
 		t.Errorf("items = %d after Space again, want 8", len(m.items))
 	}
@@ -366,9 +366,9 @@ func TestSearch_LeafInCollapsedDoc(t *testing.T) {
 		t.Fatalf("items = %d after collapsing the root, want 3 (root + imported doc + its site)", len(m.items))
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("header_up") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	nodeIdx := -1
 	for i, r := range m.searchResults {
@@ -380,9 +380,9 @@ func TestSearch_LeafInCollapsedDoc(t *testing.T) {
 		t.Fatalf("results = %+v, want the header_up node hit", m.searchResults)
 	}
 	for m.searchCursor != nodeIdx {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The ancestors were expanded and the nearest visible structural
 	// ancestor (the enclosing reverse_proxy block) is selected.
@@ -396,9 +396,9 @@ func TestSearch_LeafInCollapsedDoc(t *testing.T) {
 	// The exact source line of the leaf is revealed (header_up is line 5
 	// of the root document); the centred reveal clamps to the top for a
 	// line this close to the file start, and the line stays visible.
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "header_up") {
-		t.Errorf("viewport must show the revealed header_up line (YOffset=%d):\n%s", m.viewport.YOffset, m.viewport.View())
+		t.Errorf("viewport must show the revealed header_up line (YOffset=%d):\n%s", m.viewport.YOffset(), m.viewport.View())
 	}
 	if !strings.Contains(stripANSI(m.viewport.View()), "header_up Host {host}") {
 		t.Errorf("source pane does not show the revealed leaf line:\n%s", m.viewport.View())
@@ -431,9 +431,9 @@ func TestSearch_LeafExpandsAncestors(t *testing.T) {
 		t.Fatalf("items = %d after collapsing the chain, want 3", len(m.items))
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("header_up") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	nodeIdx := -1
 	for i, r := range m.searchResults {
@@ -445,9 +445,9 @@ func TestSearch_LeafExpandsAncestors(t *testing.T) {
 		t.Fatalf("results = %+v, want the header_up hit", m.searchResults)
 	}
 	for m.searchCursor != nodeIdx {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// Every ancestor is expanded and the nearest visible structural
 	// ancestor (the enclosing reverse_proxy block) is selected.
@@ -471,9 +471,9 @@ func TestSearch_TopLevelLeafSelectsDocumentRow(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("sites/a.caddy") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	nodeIdx := -1
 	for i, r := range m.searchResults {
@@ -485,9 +485,9 @@ func TestSearch_TopLevelLeafSelectsDocumentRow(t *testing.T) {
 		t.Fatalf("results = %+v, want the import node hit", m.searchResults)
 	}
 	for m.searchCursor != nodeIdx {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The document row is selected (the import leaf is not a tree row)
 	// and line 1 (the import line) is revealed.
@@ -495,9 +495,9 @@ func TestSearch_TopLevelLeafSelectsDocumentRow(t *testing.T) {
 	if sel == nil || sel.hasNode || sel.doc == nil || sel.doc.Path != "config/Caddyfile" {
 		t.Errorf("selection = %+v, want the root document row", sel)
 	}
-	m.View()
-	if m.viewport.YOffset != 0 {
-		t.Errorf("viewport YOffset = %d after the import hit, want 0 (line 1)", m.viewport.YOffset)
+	m.render()
+	if m.viewport.YOffset() != 0 {
+		t.Errorf("viewport YOffset = %d after the import hit, want 0 (line 1)", m.viewport.YOffset())
 	}
 	if !strings.Contains(stripANSI(m.viewport.View()), "import sites/a.caddy") {
 		t.Errorf("source pane does not show the revealed import line:\n%s", m.viewport.View())
@@ -518,9 +518,9 @@ func TestSearch_LineHitSelectsContainingNode(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 12)
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("tranquillo") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	// The snippet's respond directive is a hidden nested leaf: its node
 	// label hit (line 2) is the only result, deduped with the content line
@@ -531,7 +531,7 @@ func TestSearch_LineHitSelectsContainingNode(t *testing.T) {
 	if m.searchResults[0].Kind != app.SearchNode || m.searchResults[0].Line != 2 {
 		t.Fatalf("hit = %+v, want the SearchNode on line 2", m.searchResults[0])
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The cursor lands on the snippet row (the deepest structural node
 	// containing line 2), not on the document row.
@@ -539,9 +539,9 @@ func TestSearch_LineHitSelectsContainingNode(t *testing.T) {
 	if sel == nil || !sel.hasNode || sel.label != "snippet (snippet)" {
 		t.Errorf("selection = %+v, want the snippet row containing the line", sel)
 	}
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "tranquillo") {
-		t.Errorf("viewport must show the revealed tranquillo line (YOffset=%d):\n%s", m.viewport.YOffset, m.viewport.View())
+		t.Errorf("viewport must show the revealed tranquillo line (YOffset=%d):\n%s", m.viewport.YOffset(), m.viewport.View())
 	}
 	if !strings.Contains(stripANSI(m.viewport.View()), "tranquillo") {
 		t.Errorf("source pane does not show the revealed line:\n%s", m.viewport.View())
@@ -598,7 +598,7 @@ func TestTree_VisibleChildrenPolicy(t *testing.T) {
 
 	// The rendered markers match the policy: visible leaf rows (import-only.test
 	// at depth 1) show ·; branch rows show the ASCII - marker.
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "    · import-only.test") {
 		t.Errorf("import-only.test must render with the · marker:\n%s", view)
 	}
@@ -628,7 +628,7 @@ func TestTree_ExpandAllBranches(t *testing.T) {
 	if strings.Contains(itemLabels(m.items), "handle /api/*") {
 		t.Fatal("precondition: the deep structure must be hidden at startup")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	for _, want := range []string{"handle /api/*", "reverse_proxy api.localhost:8080", "anonymous block"} {
 		if !strings.Contains(itemLabels(m.items), want) {
 			t.Errorf("after + the tree must show %q; labels = %v", want, itemLabels(m.items))
@@ -643,7 +643,7 @@ func TestTree_ExpandAllBranches(t *testing.T) {
 	}
 	// A second + is a no-op: nothing changes.
 	before := itemLabels(m.items)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if itemLabels(m.items) != before || m.cursor != 0 {
 		t.Error("second + must be a no-op when the tree is already fully expanded")
 	}
@@ -657,13 +657,13 @@ func TestTree_CollapseAll_NestedBranches(t *testing.T) {
 	state := structuralState(t)
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")}) // expand all
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"}) // expand all
 
 	// Select a deep row (handle, depth 2) and collapse all: the deep rows
 	// disappear and the selection moves to the nearest visible ancestor
 	// (example.test, its depth-1 parent).
 	m.cursor = 2 // handle /api/*
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"})
 	for _, hidden := range []string{"handle /api/*", "reverse_proxy api.localhost:8080", "anonymous block"} {
 		if strings.Contains(itemLabels(m.items), hidden) {
 			t.Errorf("after - the tree must hide %q; labels = %v", hidden, itemLabels(m.items))
@@ -681,12 +681,12 @@ func TestTree_CollapseAll_NestedBranches(t *testing.T) {
 	// A second - is a no-op: everything below the roots is already
 	// collapsed.
 	before := itemLabels(m.items)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"})
 	if itemLabels(m.items) != before {
 		t.Error("second - must be a no-op when everything below the roots is collapsed")
 	}
 	// + restores the full tree and the selection stays anchored.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if !strings.Contains(itemLabels(m.items), "handle /api/*") {
 		t.Errorf("+ must re-expand the tree; labels = %v", itemLabels(m.items))
 	}
@@ -705,11 +705,11 @@ func TestTree_CollapseAll_MultipleDocuments(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 
 	// Select a deep row of the imported document and collapse all.
 	m.cursor = 3 // handle /x, inside the imported document
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"})
 	if got := m.selectedItem(); got == nil || got.label != "top.example.test" {
 		t.Errorf("selection = %+v after -, want top.example.test (its depth-1 ancestor)", m.selectedItem())
 	}
@@ -725,7 +725,7 @@ func TestTree_CollapseAll_MultipleDocuments(t *testing.T) {
 		t.Errorf("deep rows of the imported document must be hidden after -; labels = %v", itemLabels(m.items))
 	}
 	// + expands it again.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if !strings.Contains(itemLabels(m.items), "handle /x") {
 		t.Errorf("+ must reveal handle /x again; labels = %v", itemLabels(m.items))
 	}
@@ -745,11 +745,11 @@ func TestTree_CollapseAll_NoOpWithoutBranches(t *testing.T) {
 	m = resize(m, 120, 30)
 
 	before := itemLabels(m.items)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"})
 	if itemLabels(m.items) != before || m.cursor != 0 {
 		t.Error("- must be a no-op when no branch exists below the roots")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if itemLabels(m.items) != before {
 		t.Error("+ must be a no-op when nothing is collapsed")
 	}
@@ -767,12 +767,12 @@ func TestTree_CollapseAll_StartupStateIsNoOp(t *testing.T) {
 		t.Fatalf("precondition: example.test must start collapsed")
 	}
 	before := itemLabels(m.items)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"})
 	if itemLabels(m.items) != before {
 		t.Error("- on the startup layout must be a no-op (already collapsed below the roots)")
 	}
 	// + expands everything from the startup layout.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if !strings.Contains(itemLabels(m.items), "handle /api/*") {
 		t.Errorf("+ must expand the startup layout; labels = %v", itemLabels(m.items))
 	}
@@ -785,10 +785,10 @@ func TestTree_ExpandCollapseAll_FooterHints(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
 
-	view := strings.Join(strings.Fields(stripANSI(m.View())), " ")
+	view := strings.Join(strings.Fields(stripANSI(m.View().Content)), " ")
 	for _, hint := range []string{"+/- all", "? commands"} {
 		if !strings.Contains(view, hint) {
-			t.Errorf("footer missing %q:\n%s", hint, m.View())
+			t.Errorf("footer missing %q:\n%s", hint, m.View().Content)
 		}
 	}
 }
@@ -825,9 +825,9 @@ func TestSearch_LineHitInCollapsedImportedDoc(t *testing.T) {
 	// Search for a line inside the collapsed document: the respond leaf's
 	// node label hit (line 3, inside handle /api/* inside
 	// top.example.test) is the only result, deduped with the content line.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("target-hit") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if len(m.searchResults) != 1 {
 		t.Fatalf("results = %+v, want the single node hit for line 3", m.searchResults)
@@ -835,7 +835,7 @@ func TestSearch_LineHitInCollapsedImportedDoc(t *testing.T) {
 	if m.searchResults[0].Kind != app.SearchNode || m.searchResults[0].Line != 3 {
 		t.Fatalf("hit = %+v, want the SearchNode on line 3", m.searchResults[0])
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The document and its structural ancestors were expanded and the
 	// deepest structural row containing the line is selected.
@@ -851,9 +851,9 @@ func TestSearch_LineHitInCollapsedImportedDoc(t *testing.T) {
 	}
 	// The exact source line (1-based 3) is revealed; the centred reveal
 	// clamps to the top for a line this close to the file start.
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "target-hit") {
-		t.Errorf("viewport must show the revealed target-hit line (YOffset=%d):\n%s", m.viewport.YOffset, m.viewport.View())
+		t.Errorf("viewport must show the revealed target-hit line (YOffset=%d):\n%s", m.viewport.YOffset(), m.viewport.View())
 	}
 	if !strings.Contains(stripANSI(m.viewport.View()), "respond target-hit") {
 		t.Errorf("source pane does not show the revealed line:\n%s", m.viewport.View())
@@ -885,9 +885,9 @@ func TestSearch_LineHitInTopLevelLeafExpandsDocumentOnly(t *testing.T) {
 	// Search for the import directive: its node label hit (line 1, the
 	// hidden top-level import leaf) is the only result, deduped with the
 	// content line of the same occurrence.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	for _, r := range []rune("sites/a.caddy") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if len(m.searchResults) != 1 {
 		t.Fatalf("results = %+v, want the single node hit for line 1", m.searchResults)
@@ -895,7 +895,7 @@ func TestSearch_LineHitInTopLevelLeafExpandsDocumentOnly(t *testing.T) {
 	if m.searchResults[0].Kind != app.SearchNode || m.searchResults[0].Line != 1 {
 		t.Fatalf("hit = %+v, want the SearchNode on line 1", m.searchResults[0])
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	// The document root is expanded and the document row is selected;
 	// the import line is revealed (line 1, the top of the source).
@@ -906,7 +906,7 @@ func TestSearch_LineHitInTopLevelLeafExpandsDocumentOnly(t *testing.T) {
 	if sel == nil || sel.hasNode || sel.doc == nil || sel.doc.Path != "Caddyfile" {
 		t.Fatalf("selection = %+v, want the document row", m.selectedItem())
 	}
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "import sites/a.caddy") {
 		t.Errorf("source pane does not show the import line:\n%s", m.viewport.View())
 	}
@@ -969,7 +969,7 @@ func TestTree_MarkerColumnsInPane(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
 
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{
 		"› - Caddyfile",            // selected, expanded document row
 		"    + example.test",       // indented, collapsed branch
@@ -1039,7 +1039,7 @@ func TestTree_StartupLayout(t *testing.T) {
 	}
 	// Rendered markers: - for expanded document roots, + for collapsed
 	// branches, and · for visible leaves.
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{
 		"› - Caddyfile",
 		"    + example.test",
@@ -1053,8 +1053,8 @@ func TestTree_StartupLayout(t *testing.T) {
 	}
 	// Expanding a collapsed branch reveals its children, with the next
 	// level still collapsed.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})  // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // expand it
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // expand it
 	labels = itemLabels(m.items)
 	for _, want := range []string{"handle /api/*", "anonymous block"} {
 		if !strings.Contains(labels, want) {
@@ -1095,7 +1095,7 @@ func TestTree_AnonymousBlockLabel(t *testing.T) {
 	if sel.hasChildren {
 		t.Fatal("anonymous block must be a leaf row: its only child is a hidden respond leaf")
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "anonymous block") {
 		t.Errorf("view missing the anonymous block label:\n%s", view)
 	}
@@ -1104,11 +1104,11 @@ func TestTree_AnonymousBlockLabel(t *testing.T) {
 	if got := stripANSI(renderTreeRow(*sel, true)); got != "› "+strings.Repeat("  ", 2)+"· anonymous block" {
 		t.Errorf("leaf row render = %q, want the · marker", got)
 	}
-	for _, key := range []tea.KeyMsg{
-		{Type: tea.KeyEnter},
-		{Type: tea.KeySpace},
-		{Type: tea.KeyLeft},
-		{Type: tea.KeyRight},
+	for _, key := range []tea.KeyPressMsg{
+		{Code: tea.KeyEnter},
+		{Code: tea.KeySpace},
+		{Code: tea.KeyLeft},
+		{Code: tea.KeyRight},
 	} {
 		m = keyPress(t, m, key)
 	}

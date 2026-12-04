@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -455,7 +455,7 @@ func TestSourcePaneCaddyDiagnosticsOverlay(t *testing.T) {
 		{Path: "config/Caddyfile", Line: 2, Column: 16, Message: "unrecognized matcher name: @api", Severity: validator.SeverityError},
 	}
 	m.setInlineCaddyOutcome(1, true, m.sourceDoc.Source, "unrecognized matcher name: @api", details)
-	_ = m.View() // render: syncSource must rebuild the content without a selection change
+	_ = m.View().Content // render: syncSource must rebuild the content without a selection change
 
 	if !strings.Contains(stripANSI(m.viewport.View()), "2│E ") {
 		t.Errorf("source pane missing the 'E' marker after validate:\n%s", m.viewport.View())
@@ -467,7 +467,7 @@ func TestSourcePaneCaddyDiagnosticsOverlay(t *testing.T) {
 	// After the outcome is flagged stale (the source changed), a render
 	// drops the overlay and the count.
 	m.markInlineCaddyStaleIfNeeded(&caddyfile.Document{Path: "config/Caddyfile", Source: []byte("changed")})
-	_ = m.View()
+	_ = m.View().Content
 	if strings.Contains(m.viewport.View(), "│E ") {
 		t.Errorf("stale outcome must drop the 'E' marker:\n%s", m.viewport.View())
 	}
@@ -486,13 +486,13 @@ func TestSourcePaneCaddyDiagnosticsImportFiltered(t *testing.T) {
 	})
 	loader := app.NewLoader(config.Settings{ConfigPath: "config/Caddyfile", ReadOnly: true}, fs)
 	m := newLoadedModel(t, loader)
-	_ = m.View()
+	_ = m.View().Content
 
 	details := []validator.Diagnostic{
 		{Path: "config/snippets/common.caddy", Line: 1, Column: 1, Message: "boom in import", Severity: validator.SeverityError},
 	}
 	m.setInlineCaddyOutcome(1, true, m.sourceDoc.Source, "boom in import", details)
-	_ = m.View()
+	_ = m.View().Content
 
 	if strings.Contains(m.viewport.View(), "│E ") {
 		t.Errorf("an import's diagnostic must not annotate the root pane:\n%s", m.viewport.View())
@@ -538,7 +538,7 @@ func TestValidateFlow_PinsUnpositionedMatcherError(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 100, 30)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd == nil {
 		t.Fatal("v should return a validation command")
 	}
@@ -549,7 +549,7 @@ func TestValidateFlow_PinsUnpositionedMatcherError(t *testing.T) {
 	if m.sourceRevealLine != 2 {
 		t.Errorf("pinned error line not revealed, sourceRevealLine = %d", m.sourceRevealLine)
 	}
-	_ = m.View()
+	_ = m.View().Content
 
 	viewport := stripANSI(m.viewport.View())
 	if !regexp.MustCompile(`2[│▎]E `).MatchString(viewport) {
@@ -576,7 +576,7 @@ func TestValidateFlowRevealsOverlayWithoutModal(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 100, 30)
 
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd == nil {
 		t.Fatal("v should return a validation command")
 	}
@@ -587,7 +587,7 @@ func TestValidateFlowRevealsOverlayWithoutModal(t *testing.T) {
 	if m.sourceRevealLine != 2 {
 		t.Errorf("first error line not revealed, sourceRevealLine = %d", m.sourceRevealLine)
 	}
-	_ = m.View()
+	_ = m.View().Content
 	if !regexp.MustCompile(`2[│▎]E `).MatchString(stripANSI(m.viewport.View())) {
 		t.Errorf("source pane missing the 'E' marker:\n%s", m.viewport.View())
 	}

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2/compat"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/selection"
@@ -116,7 +116,7 @@ func TestActiveTextSelection_StalePaneCleared(t *testing.T) {
 	m := matcherModel(t, "example.test {\n}\n")
 	m = resize(m, 80, 24)
 	geo := m.sourcePaneGeometry()
-	m = mouseAt(t, m, geo.x+7, geo.y, tea.MouseActionPress, tea.MouseButtonLeft)
+	m = mouseAt(t, m, tea.MouseClickMsg{X: geo.x + 7, Y: geo.y, Button: tea.MouseLeft})
 	if m.textSel.pane != textPaneSource {
 		t.Fatal("source selection not anchored")
 	}
@@ -261,14 +261,14 @@ func TestRevealTextCursor_Scrolls(t *testing.T) {
 	m.ensureTextCursor(textPaneSource)
 	// Jump far below the viewport: scrolls down.
 	m.revealTextCursor(textPaneSource, 100)
-	if m.viewport.YOffset == 0 {
+	if m.viewport.YOffset() == 0 {
 		t.Error("reveal below the viewport must scroll down")
 	}
 	// Jump above the viewport: scrolls up.
 	m.viewport.SetYOffset(50)
 	m.revealTextCursor(textPaneSource, 2)
-	if m.viewport.YOffset > 2 {
-		t.Errorf("reveal above the viewport must scroll up, yOffset = %d", m.viewport.YOffset)
+	if m.viewport.YOffset() > 2 {
+		t.Errorf("reveal above the viewport must scroll up, yOffset = %d", m.viewport.YOffset())
 	}
 	// Unknown pane: no-op.
 	m.revealTextCursor(textPaneNone, 5)
@@ -277,18 +277,18 @@ func TestRevealTextCursor_Scrolls(t *testing.T) {
 // TestShiftSelectionDelta verifies the shift+arrow delta mapping.
 func TestShiftSelectionDelta(t *testing.T) {
 	tests := []struct {
-		key     tea.KeyType
+		key     tea.KeyPressMsg
 		dx, dy  int
 		shifted bool
 	}{
-		{tea.KeyShiftUp, 0, -1, true},
-		{tea.KeyShiftDown, 0, 1, true},
-		{tea.KeyShiftLeft, -1, 0, true},
-		{tea.KeyShiftRight, 1, 0, true},
-		{tea.KeyUp, 0, 0, false},
+		{tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModShift}, 0, -1, true},
+		{tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModShift}, 0, 1, true},
+		{tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModShift}, -1, 0, true},
+		{tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModShift}, 1, 0, true},
+		{tea.KeyPressMsg{Code: tea.KeyUp}, 0, 0, false},
 	}
 	for _, tt := range tests {
-		dx, dy, ok := shiftSelectionDelta(tea.KeyMsg{Type: tt.key})
+		dx, dy, ok := shiftSelectionDelta(tt.key)
 		if ok != tt.shifted || dx != tt.dx || dy != tt.dy {
 			t.Errorf("shiftSelectionDelta(%v) = (%d,%d,%v), want (%d,%d,%v)", tt.key, dx, dy, ok, tt.dx, tt.dy, tt.shifted)
 		}
@@ -367,8 +367,8 @@ func TestLastSelectableLine(t *testing.T) {
 // rejects points outside the pane rectangle.
 func TestFoldRowAtPanePoint_OutOfBounds(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 	geo := m.sourcePaneGeometry()
 	if got := m.foldRowAtPanePoint(geo, geo.x, geo.y-1); got != -1 {
 		t.Errorf("foldRowAtPanePoint above the pane = %d, want -1", got)
@@ -383,8 +383,8 @@ func TestFoldRowAtPanePoint_OutOfBounds(t *testing.T) {
 // line's end instead of jumping into hidden content.
 func TestFold_ShiftDownPastLastVisibleLine(t *testing.T) {
 	m := foldModel(t)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // site folded
-	_ = m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // site folded
+	_ = m.View().Content
 	m.ensureTextCursor(textPaneSource)
 	// From the header, shift+down lands on the closing brace (line 6).
 	m.shiftTextCursor(0, 1)

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/backup"
@@ -77,7 +77,7 @@ func (m *Model) handleBackupList(msg backupListMsg) (tea.Model, tea.Cmd) {
 // selected backup) and Esc closes the modal. Enter rolls back only when
 // the diff is confirmed in the next step; the backup modal itself never
 // mutates anything.
-func (m *Model) updateBackupsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateBackupsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		// q closes the backup modal; it is navigation, not an exit, so
@@ -176,17 +176,17 @@ func (m *Model) closeBackups() {
 // revealBackupCursor scrolls the backup viewport just enough so the row
 // under backupCursor is visible, mirroring revealLogCursor.
 func (m *Model) revealBackupCursor() {
-	if m.backupCursor < m.backupViewport.YOffset {
+	if m.backupCursor < m.backupViewport.YOffset() {
 		m.backupViewport.SetYOffset(m.backupCursor)
-	} else if m.backupCursor >= m.backupViewport.YOffset+m.backupViewport.Height {
-		m.backupViewport.SetYOffset(m.backupCursor - m.backupViewport.Height + 1)
+	} else if m.backupCursor >= m.backupViewport.YOffset()+m.backupViewport.Height() {
+		m.backupViewport.SetYOffset(m.backupCursor - m.backupViewport.Height() + 1)
 	}
 }
 
 // updateRollbackConfirmKey handles keys while the rollback-confirmation
 // modal is open. Enter confirms and starts the async rollback; Esc and q
 // cancel. A cancellation leaves the target and every backup unchanged.
-func (m *Model) updateRollbackConfirmKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateRollbackConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		// q cancels the rollback; it is not an exit, so the unsaved
@@ -405,8 +405,8 @@ func (m *Model) syncBackupViewport(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.backupViewport.Width = contentW
-	m.backupViewport.Height = contentH
+	m.backupViewport.SetWidth(contentW)
+	m.backupViewport.SetHeight(contentH)
 	var content strings.Builder
 	if len(m.backups) == 0 {
 		content.WriteString(dimStyle.Render("no backups for this document yet"))

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // updateLogKey handles keys while the log view is open. The arrow keys
@@ -14,7 +14,7 @@ import (
 // follow, p pauses/resumes polling, Esc closes the view and q/ctrl+c quits
 // the program. y copies the active text selection; shift+arrows extend
 // the keyboard selection in the log body.
-func (m *Model) updateLogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateLogKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if dx, dy, ok := shiftSelectionDelta(msg); ok {
 		m.shiftTextCursor(dx, dy)
 		return m, nil
@@ -58,14 +58,14 @@ func (m *Model) updateLogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.statusMessage = "log follow off"
 			m.logCursor = len(m.filteredLogEntries()) - 1
 		}
-		m.logCursor -= m.logViewport.Height
+		m.logCursor -= m.logViewport.Height()
 		if m.logCursor < 0 {
 			m.logCursor = 0
 		}
 		m.revealLogCursor()
 	case "pgdown":
 		entries := m.filteredLogEntries()
-		m.logCursor += m.logViewport.Height
+		m.logCursor += m.logViewport.Height()
 		if m.logCursor > len(entries)-1 {
 			m.logCursor = len(entries) - 1
 		}
@@ -115,7 +115,7 @@ func (m *Model) updateLogKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // updateLogDetailKey handles keys while the log detail modal is open.
 // Esc closes it (back to the log list); the arrow keys and PgUp/PgDown
 // scroll the wrapped JSON; q/ctrl+c quits.
-func (m *Model) updateLogDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateLogDetailKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "?":
 		return m.startCommandPalette()
@@ -138,10 +138,10 @@ func (m *Model) updateLogDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // revealLogCursor scrolls the log viewport just enough so that the cursor
 // row is visible, mirroring revealRange for the source pane.
 func (m *Model) revealLogCursor() {
-	if m.logCursor < m.logViewport.YOffset {
+	if m.logCursor < m.logViewport.YOffset() {
 		m.logViewport.SetYOffset(m.logCursor)
-	} else if m.logCursor >= m.logViewport.YOffset+m.logViewport.Height {
-		m.logViewport.SetYOffset(m.logCursor - m.logViewport.Height + 1)
+	} else if m.logCursor >= m.logViewport.YOffset()+m.logViewport.Height() {
+		m.logViewport.SetYOffset(m.logCursor - m.logViewport.Height() + 1)
 	}
 }
 
@@ -188,7 +188,7 @@ func (m *Model) logView(width, height int) string {
 	m.syncLogViewport(paneContentW, height)
 	content := m.logViewport.View()
 	if spans, ok := m.selectionSpans(textPaneLogs); ok {
-		content = renderSelectionOverlay(content, m.logViewport.Width, m.logViewport.Height, spans)
+		content = renderSelectionOverlay(content, m.logViewport.Width(), m.logViewport.Height(), spans)
 	}
 	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
 }
@@ -207,8 +207,8 @@ func (m *Model) syncLogViewport(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.logViewport.Width = contentW
-	m.logViewport.Height = contentH
+	m.logViewport.SetWidth(contentW)
+	m.logViewport.SetHeight(contentH)
 
 	entries := m.filteredLogEntries()
 	var content strings.Builder
@@ -231,7 +231,7 @@ func (m *Model) syncLogViewport(width, height int) {
 	}
 
 	wasAtBottom := m.logViewport.AtBottom()
-	offset := m.logViewport.YOffset
+	offset := m.logViewport.YOffset()
 	m.logViewport.SetContent(content.String())
 	if m.logFollow && (wasAtBottom || len(m.logLines) > 0) {
 		m.logViewport.GotoBottom()
@@ -265,7 +265,7 @@ func (m *Model) logDetailView(width, height int) string {
 	if paneContentW < 1 {
 		paneContentW = 1
 	}
-	if m.logDetailViewport.Height != bodyH {
+	if m.logDetailViewport.Height() != bodyH {
 		m.syncLogDetailContent(width, height)
 	}
 	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + m.logDetailViewport.View())
@@ -283,8 +283,8 @@ func (m *Model) syncLogDetailContent(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.logDetailViewport.Width = contentW
-	m.logDetailViewport.Height = contentH
+	m.logDetailViewport.SetWidth(contentW)
+	m.logDetailViewport.SetHeight(contentH)
 	m.logDetailViewport.SetContent(strings.Join(renderLogDetail(m.logDetailEntry, contentW), "\n"))
 }
 

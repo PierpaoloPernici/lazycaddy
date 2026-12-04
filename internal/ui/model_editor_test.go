@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // editorStateFor returns a writable state whose root imports one site
@@ -28,7 +28,7 @@ func editorStateFor(t *testing.T) *app.State {
 // caller to deliver.
 func pressEditorKey(t *testing.T, m *Model) editorDoneMsg {
 	t.Helper()
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd == nil {
 		t.Fatal("e must return a command")
 	}
@@ -64,7 +64,7 @@ func TestEditorKey_DisabledOnDocumentRow(t *testing.T) {
 	if m.selectedItem().hasNode {
 		t.Fatal("precondition: the root document row must have no node")
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd != nil {
 		t.Errorf("e on a document row returned a command, want none")
 	}
@@ -87,11 +87,11 @@ func TestEditorKey_DisabledInReadOnly(t *testing.T) {
 	}))
 	editor := &fakeEditor{}
 	m := newLoadedModel(t, fakeLoader{state: state}, editor)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // select the node row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // select the node row
 	if !m.selectedItem().hasNode {
 		t.Fatal("precondition: a node row must be selected")
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd != nil {
 		t.Errorf("e in read-only mode returned a command, want none")
 	}
@@ -111,8 +111,8 @@ func TestEditorKey_DisabledWithoutEditor(t *testing.T) {
 	}))
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver) // no editor
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})       // select the node row
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})  // select the node row
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd != nil {
 		t.Errorf("e without an editor returned a command, want none")
 	}
@@ -153,14 +153,14 @@ func TestEditorFlow_ValidAppliesToDocument(t *testing.T) {
 	if len(m.items) != 3 {
 		t.Fatalf("items = %d, want 3", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	if !m.selectedItem().hasNode {
 		t.Fatal("precondition: the node row must be selected")
 	}
 
 	// Press e: Prepare must target the imported document, never the root.
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd == nil {
 		t.Fatal("e must return a command")
 	}
@@ -233,7 +233,7 @@ func TestEditorFlow_ValidAppliesToDocument(t *testing.T) {
 	// Enter in the edit diff saves directly: the diff is the single
 	// confirmation for an editor edit, and the saver targets the
 	// imported document.
-	updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if m.showDiff {
 		t.Error("showDiff = true after Enter, want false")
@@ -297,8 +297,8 @@ func TestEditorFlow_CancelledNoSave(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	done := pressEditorKey(t, m)
 	m.Update(done)
 	if m.showDiff {
@@ -330,8 +330,8 @@ func TestEditorFlow_InvalidShowsDiagnostics(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	done := pressEditorKey(t, m)
 	m.Update(done)
 	if !m.showDiagnostics {
@@ -359,8 +359,8 @@ func TestEditorFlow_NoChanges(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	done := pressEditorKey(t, m)
 	m.Update(done)
 	if m.showDiff {
@@ -390,14 +390,14 @@ func TestEditorFlow_DiscardViaEsc(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	done := pressEditorKey(t, m)
 	m.Update(done)
 	if !m.showDiff {
 		t.Fatal("showDiff = false, want true before discarding")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showDiff {
 		t.Error("showDiff = true after Esc, want false")
 	}
@@ -417,9 +417,9 @@ func TestEditorFlow_CouldNotStart(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	msg := cmd()
 	ready, ok := msg.(editorReadyMsg)
 	if !ok {
@@ -460,14 +460,14 @@ func TestEditorFlow_FooterUsesCommandPalette(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
 	// On a document row the key is hidden (no node range to edit).
-	if strings.Contains(stripANSI(m.View()), "e edit") {
-		t.Errorf("footer shows 'e edit' on a document row:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "e edit") {
+		t.Errorf("footer shows 'e edit' on a document row:\n%s", m.View().Content)
 	}
 	// On a node row the footer remains navigation-only.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
-	if strings.Contains(stripANSI(m.View()), "e edit") || !strings.Contains(stripANSI(m.View()), "? commands") {
-		t.Errorf("footer should expose navigation and the palette only:\n%s", m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
+	if strings.Contains(stripANSI(m.View().Content), "e edit") || !strings.Contains(stripANSI(m.View().Content), "? commands") {
+		t.Errorf("footer should expose navigation and the palette only:\n%s", m.View().Content)
 	}
 	// In read-only mode the key is hidden even on a node row.
 	readOnly := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
@@ -475,9 +475,9 @@ func TestEditorFlow_FooterUsesCommandPalette(t *testing.T) {
 	}))
 	m2 := newLoadedModel(t, fakeLoader{state: readOnly}, editor)
 	m2 = resize(m2, 120, 30)
-	m2 = keyPress(t, m2, tea.KeyMsg{Type: tea.KeyDown})
-	if strings.Contains(stripANSI(m2.View()), "e edit") {
-		t.Errorf("footer shows 'e edit' in read-only mode:\n%s", m2.View())
+	m2 = keyPress(t, m2, tea.KeyPressMsg{Code: tea.KeyDown})
+	if strings.Contains(stripANSI(m2.View().Content), "e edit") {
+		t.Errorf("footer shows 'e edit' in read-only mode:\n%s", m2.View().Content)
 	}
 }
 
@@ -507,8 +507,8 @@ func TestEditorFlow_FailedSaveReopensDiff(t *testing.T) {
 			saver := &fakeSaver{err: tt.err}
 			m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 			m = resize(m, 120, 30)
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+			m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+			m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 			done := pressEditorKey(t, m)
 			m.Update(done)
 			if !m.showDiff {
@@ -516,7 +516,7 @@ func TestEditorFlow_FailedSaveReopensDiff(t *testing.T) {
 			}
 			// Enter in the edit diff saves directly (the diff is the only
 			// confirmation for an editor edit).
-			updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+			updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 			m = updated.(*Model)
 			if m.showDiff {
 				t.Error("showDiff = true after Enter, want false")
@@ -537,7 +537,7 @@ func TestEditorFlow_FailedSaveReopensDiff(t *testing.T) {
 				t.Errorf("statusMessage = %q, want it to contain %q", m.statusMessage, tt.wantMsg)
 			}
 			// Enter retries the save from the reopened diff.
-			updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+			updated, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 			m = updated.(*Model)
 			if cmd == nil {
 				t.Fatal("retry Enter must return the save command")
@@ -552,7 +552,7 @@ func TestEditorFlow_FailedSaveReopensDiff(t *testing.T) {
 				t.Fatal("diff must be reopened after the failed retry")
 			}
 			// Esc discards the pending edit.
-			m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+			m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 			if m.pendingEdit != nil {
 				t.Error("pendingEdit not discarded after Esc from the reopened diff")
 			}
@@ -576,7 +576,7 @@ func TestEditorFlow_SaveShortcutOpensConfirmForPendingEdit(t *testing.T) {
 		content:      []byte("a.example.test {\n\trespond ok\n\tencode gzip\n}\n"),
 		snapshotPath: "snap-1",
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 	if cmd != nil {
 		t.Errorf("s returned a command, want none (confirmation is a modal, not a cmd)")
 	}
@@ -595,9 +595,9 @@ func TestEditorKey_DisabledWhileReloading(t *testing.T) {
 	editor := &fakeEditor{}
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // select the node row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // select the node row
 	m.reloading = true
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
 	if cmd != nil {
 		t.Error("e while reloading returned a command, want none")
 	}
@@ -626,8 +626,8 @@ func TestEditorFlow_WarningsOnlyNotSaved(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	done := pressEditorKey(t, m)
 	m.Update(done)
 	if m.showDiagnostics {
@@ -682,16 +682,16 @@ func TestModelSave_KeepsSourceRevealed(t *testing.T) {
 	if len(m.items) != 5 {
 		t.Fatalf("items = %d, want 5", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // top.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // target.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // top.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // target.example.test
 	if !m.selectedItem().hasNode {
 		t.Fatal("precondition: the target node must be selected")
 	}
 	// Render: the reveal scrolls the source pane onto the selected node.
-	m.View()
-	if m.viewport.YOffset == 0 {
-		t.Fatalf("precondition: reveal must scroll to the target node, YOffset = %d", m.viewport.YOffset)
+	m.render()
+	if m.viewport.YOffset() == 0 {
+		t.Fatalf("precondition: reveal must scroll to the target node, YOffset = %d", m.viewport.YOffset())
 	}
 
 	// Complete the editor round-trip and save it. Enter in the edit diff
@@ -699,7 +699,7 @@ func TestModelSave_KeepsSourceRevealed(t *testing.T) {
 	// edit.
 	done := pressEditorKey(t, m)
 	m.Update(done) // the edit diff opens
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the edit diff must return a command")
@@ -715,8 +715,8 @@ func TestModelSave_KeepsSourceRevealed(t *testing.T) {
 	// After the save the source pane must stay on the edited section: the
 	// document bytes were replaced in place, but the selected node is
 	// re-revealed instead of the viewport being reset to the top.
-	m.View()
-	if m.viewport.YOffset == 0 {
+	m.render()
+	if m.viewport.YOffset() == 0 {
 		t.Errorf("viewport YOffset = 0 after save, want it to stay revealed on the edited section")
 	}
 	if string(m.state.Graph.Documents[1].Source) != editedSrc {
@@ -730,7 +730,7 @@ func runEditorSave(t *testing.T, m *Model) saveResultMsg {
 	t.Helper()
 	done := pressEditorKey(t, m)
 	m.Update(done) // the edit diff opens
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the edit diff must return a command")
@@ -768,7 +768,7 @@ func TestEditorSave_AddsSiteToRoot(t *testing.T) {
 	if len(m.items) != 2 {
 		t.Fatalf("items = %d, want 2", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	if !m.selectedItem().hasNode {
 		t.Fatal("precondition: the node row must be selected")
 	}
@@ -800,7 +800,7 @@ func TestEditorSave_AddsSiteToRoot(t *testing.T) {
 		t.Errorf("selection = %+v, want the edited node row", sel)
 	}
 	// After a render the source pane shows the new structure.
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "new.example.test") {
 		t.Errorf("source pane does not show the new site:\n%s", m.viewport.View())
 	}
@@ -832,8 +832,8 @@ func TestEditorSave_AddsSectionToImported(t *testing.T) {
 	if len(m.items) != 3 {
 		t.Fatalf("items = %d, want 3", len(m.items))
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 
 	res := runEditorSave(t, m)
 	updated, _ := m.Update(res)
@@ -869,7 +869,7 @@ func TestEditorSave_AddsSectionToImported(t *testing.T) {
 		t.Errorf("root Source = %q, want it untouched", m.state.Graph.Root.Source)
 	}
 	// After a render the source pane shows the new structure.
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "b.example.test") {
 		t.Errorf("source pane does not show the new site:\n%s", m.viewport.View())
 	}
@@ -893,7 +893,7 @@ func TestEditorSave_TreeAndSourceUpdated(t *testing.T) {
 	saver := &diskSaver{fs: fs, fakeSaver: fakeSaver{result: app.SaveResult{BackupPath: "config/backups/Caddyfile.bak"}}}
 	m := newLoadedModel(t, loader, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // one.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // one.example.test node
 
 	before := len(m.items)
 	if before != 2 {
@@ -906,7 +906,7 @@ func TestEditorSave_TreeAndSourceUpdated(t *testing.T) {
 	if len(m.items) != before+1 {
 		t.Errorf("items = %d after save, want %d (one more node row)", len(m.items), before+1)
 	}
-	m.View()
+	m.render()
 	visible := stripANSI(m.viewport.View())
 	if !strings.Contains(visible, "one.example.test") || !strings.Contains(visible, "two.example.test") {
 		t.Errorf("source pane does not show the full new structure:\n%s", visible)
@@ -918,7 +918,7 @@ func TestEditorSave_TreeAndSourceUpdated(t *testing.T) {
 // exit with code 0. It mutates m in place.
 func pressFullEditorKey(t *testing.T, m *Model) editorDoneMsg {
 	t.Helper()
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("E")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'E', Text: "E"})
 	if cmd == nil {
 		t.Fatal("E must return a command")
 	}
@@ -948,7 +948,7 @@ func runFullEditorSave(t *testing.T, m *Model) saveResultMsg {
 	t.Helper()
 	done := pressFullEditorKey(t, m)
 	m.Update(done) // the edit diff opens
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the edit diff must return a command")
@@ -994,7 +994,7 @@ func TestEditorFullKey_EditsRoot(t *testing.T) {
 	}
 
 	// Enter saves directly to the root document.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the edit diff must return a command")
@@ -1042,7 +1042,7 @@ func TestEditorFullKey_EditsImportedFile(t *testing.T) {
 
 	// items: root doc, a.caddy doc, a.example.test node. Select the
 	// imported document row.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	sel := m.selectedItem()
 	if sel == nil || sel.hasNode || sel.doc == nil || sel.doc.Path != "config/sites/a.caddy" {
 		t.Fatalf("selection = %+v, want the imported document row", sel)
@@ -1050,7 +1050,7 @@ func TestEditorFullKey_EditsImportedFile(t *testing.T) {
 
 	done := pressFullEditorKey(t, m)
 	m.Update(done)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the edit diff must return a command")
@@ -1129,7 +1129,7 @@ func TestEditorFull_EmptyResultGoesThrough(t *testing.T) {
 	if m.pendingEdit == nil {
 		t.Fatal("pendingEdit not set for an empty full edit")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter must return the save command")
@@ -1208,7 +1208,7 @@ func TestEditorFull_AfterSaveRebuildsTree(t *testing.T) {
 	if !foundNew {
 		t.Errorf("tree missing the new site; items = %v", itemLabels(m.items))
 	}
-	m.View()
+	m.render()
 	if !strings.Contains(stripANSI(m.viewport.View()), "new.example.test") {
 		t.Errorf("source pane does not show the new site:\n%s", m.viewport.View())
 	}
@@ -1230,7 +1230,7 @@ func TestSecondNodeEditAfterStructuralAdd(t *testing.T) {
 	saver := &diskSaver{fs: fs, fakeSaver: fakeSaver{result: app.SaveResult{BackupPath: "config/backups/Caddyfile.bak"}}}
 	m := newLoadedModel(t, loader, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 
 	// First: E adds a site and saves; the refresh rebuilds the tree.
 	res := runFullEditorSave(t, m)
@@ -1242,8 +1242,8 @@ func TestSecondNodeEditAfterStructuralAdd(t *testing.T) {
 
 	// Select the newly added node and edit it with e: the captured range
 	// must come from the reloaded graph.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // new.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // new.example.test
 	freshRange := m.state.Graph.Root.Nodes[1].Range
 	editor.result = app.EditResult{
 		Original:     []byte(edited),
@@ -1256,7 +1256,7 @@ func TestSecondNodeEditAfterStructuralAdd(t *testing.T) {
 	if editor.capturedRange != freshRange {
 		t.Errorf("capturedRange = %+v, want the fresh range %+v (stale ranges would fail)", editor.capturedRange, freshRange)
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter in the edit diff must return a command")
@@ -1285,13 +1285,13 @@ func TestEditorFull_FooterShowsKey(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
 	// The document row exposes only navigation and the palette.
-	if strings.Contains(stripANSI(m.View()), "full edit") || !strings.Contains(stripANSI(m.View()), "? commands") {
-		t.Errorf("footer should stay navigation-only:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "full edit") || !strings.Contains(stripANSI(m.View().Content), "? commands") {
+		t.Errorf("footer should stay navigation-only:\n%s", m.View().Content)
 	}
 	// The node row remains just as compact.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	if strings.Contains(stripANSI(m.View()), "full edit") || strings.Contains(stripANSI(m.View()), "e edit") {
-		t.Errorf("footer should not list editor actions on a node row:\n%s", m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	if strings.Contains(stripANSI(m.View().Content), "full edit") || strings.Contains(stripANSI(m.View().Content), "e edit") {
+		t.Errorf("footer should not list editor actions on a node row:\n%s", m.View().Content)
 	}
 	// Read-only: neither.
 	readOnly := stateFor(t, "config/Caddyfile", fsReader(map[string]string{
@@ -1299,7 +1299,7 @@ func TestEditorFull_FooterShowsKey(t *testing.T) {
 	}))
 	m2 := newLoadedModel(t, fakeLoader{state: readOnly}, editor)
 	m2 = resize(m2, 120, 30)
-	if strings.Contains(stripANSI(m2.View()), "E full edit") || strings.Contains(stripANSI(m2.View()), "e edit") {
-		t.Errorf("footer shows edit keys in read-only mode:\n%s", m2.View())
+	if strings.Contains(stripANSI(m2.View().Content), "E full edit") || strings.Contains(stripANSI(m2.View().Content), "e edit") {
+		t.Errorf("footer shows edit keys in read-only mode:\n%s", m2.View().Content)
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 )
@@ -106,16 +106,16 @@ func TestTree_CommentSelectionRevealsRange(t *testing.T) {
 	m = resize(m, 120, 12)
 	// Rows: doc, example.test, pbs.example.test, comments (1). Expand the
 	// comments branch, then land on its leaf.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // pbs.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // comments (1) branch
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // comment leaf
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // pbs.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // comments (1) branch
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // comment leaf
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
 	}
-	m.View()
-	if m.viewport.YOffset == 0 {
+	m.render()
+	if m.viewport.YOffset() == 0 {
 		t.Errorf("YOffset = 0, want a reveal of the comment group (lines 4-73)")
 	}
 	if !strings.Contains(m.sourceTitle, "comment (lines 4-73)") {
@@ -133,7 +133,7 @@ func TestCopy_CommentGroupCopiesExactBytes(t *testing.T) {
 	// Select the header comment leaf: doc, example.test, example.net,
 	// comments branch, then the leaf.
 	for i := 0; i < 4; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
@@ -153,7 +153,7 @@ func TestTree_ExpandAllWithComments(t *testing.T) {
 	if strings.Contains(labels, "lines 1–2") {
 		t.Fatalf("comment leaves visible before expand-all: %v", labels)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'+'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	labels = itemLabels(m.items)
 	if !strings.Contains(labels, "lines 1–2") {
 		t.Errorf("comment leaves not expanded by +: %v", labels)
@@ -168,7 +168,7 @@ func TestCopy_CommentGroupInvalidRange(t *testing.T) {
 	m = resize(m, 120, 30)
 	m = expandAll(m)
 	for i := 0; i < 4; i++ {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := m.selectedItem(); sel.comment == nil {
 		t.Fatalf("expected a comment leaf, got %q", sel.label)
@@ -189,7 +189,7 @@ func TestTree_CollapseAllCollapsesCommentBranch(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: commentState(t)})
 	m = resize(m, 120, 30)
 	m = expandAll(m)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '-', Text: "-"})
 	labels := itemLabels(m.items)
 	if strings.Contains(labels, "lines 1–2") {
 		t.Errorf("comment leaves still visible after collapse-all: %v", labels)

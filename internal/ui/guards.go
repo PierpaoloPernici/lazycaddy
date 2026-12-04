@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // requestQuit handles a real application-exit request (a binding that
@@ -39,7 +39,7 @@ func (m *Model) discardUnsaved() {
 // open. s saves (and stays in the app — save is async), d discards the
 // unsaved edits and quits, Esc/q/ctrl+c cancel and return exactly to the
 // prior state.
-func (m *Model) updateUnsavedConfirmKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateUnsavedConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "s":
 		// startSave may return early without opening the save
@@ -116,7 +116,7 @@ func (m *Model) startErrorHistory() (tea.Model, tea.Cmd) {
 // updateErrorHistoryKey handles keys while the error-history view is
 // open: ↑/↓ and PgUp/PgDn scroll, Esc/q close, ctrl+c is a real exit
 // request (and goes through the unsaved guard).
-func (m *Model) updateErrorHistoryKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateErrorHistoryKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q":
 		m.closeErrorHistory()
@@ -172,8 +172,8 @@ func (m *Model) syncErrorHistoryViewport(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.errorHistoryViewport.Width = contentW
-	m.errorHistoryViewport.Height = contentH
+	m.errorHistoryViewport.SetWidth(contentW)
+	m.errorHistoryViewport.SetHeight(contentH)
 	var content strings.Builder
 	if len(m.errorHistory) == 0 {
 		content.WriteString(dimStyle.Render("no recorded errors"))

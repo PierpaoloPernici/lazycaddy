@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestCommandPalette_OpensAndFilters(t *testing.T) {
@@ -15,18 +15,18 @@ func TestCommandPalette_OpensAndFilters(t *testing.T) {
 	m = resize(m, 100, 30)
 
 	// Select the log directive so the directive form command is visible.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if sel := m.selectedItem(); !sel.hasNode || sel.node.Name != "log" {
 		t.Fatalf("expected the log directive, got %q", sel.label)
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	if !m.showCommandPalette {
 		t.Fatal("showCommandPalette = false after ?")
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	for _, want := range []string{
 		"COMMANDS",
 		"NAVIGATION",
@@ -51,9 +51,9 @@ func TestCommandPalette_OpensAndFilters(t *testing.T) {
 	}
 
 	for _, r := range []rune("save") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	view = stripANSI(m.View())
+	view = stripANSI(m.View().Content)
 	if !strings.Contains(view, "Save validated changes") {
 		t.Errorf("filtered palette missing save command:\n%s", view)
 	}
@@ -61,14 +61,14 @@ func TestCommandPalette_OpensAndFilters(t *testing.T) {
 		t.Errorf("filtered palette should not render disabled-command help:\n%s", view)
 	}
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if !m.showCommandPalette {
 		t.Fatal("disabled command unexpectedly closed the palette")
 	}
 	if !strings.Contains(m.statusMessage, "read-only mode") {
 		t.Errorf("statusMessage = %q, want the disabled-command reason", m.statusMessage)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showCommandPalette {
 		t.Fatal("showCommandPalette = true after Esc")
 	}
@@ -82,11 +82,11 @@ func TestCommandPalette_ExecutesSharedCommand(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	for _, r := range []rune("validate") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if m.showCommandPalette {
 		t.Fatal("showCommandPalette = true after executing validate")
@@ -175,8 +175,8 @@ func TestCommandPalette_CategoriesAndCompactKeys(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Enter · ←→") {
 		t.Errorf("toggle row should use the compact Enter/arrow label:\n%s", view)
 	}
@@ -211,9 +211,9 @@ func TestCommandPalette_FormCommandHiddenWithoutSupportedDirective(t *testing.T)
 
 	// Select the log directive: the command appears, disabled with the
 	// read-only reason (the state is read-only).
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if sel := m.selectedItem(); !sel.hasNode || sel.node.Name != "log" {
 		t.Fatalf("expected the log directive, got %q", sel.label)
 	}
@@ -361,7 +361,7 @@ func TestCommandPalette_AddCommandReasons(t *testing.T) {
 	branchModel := newLoadedModel(t, fakeLoader{state: withComments}, &fakeSaver{}, &fakeFormatter{})
 	branchModel = resize(branchModel, 120, 30)
 	for i := 0; i < 3; i++ {
-		branchModel = keyPress(t, branchModel, tea.KeyMsg{Type: tea.KeyDown})
+		branchModel = keyPress(t, branchModel, tea.KeyPressMsg{Code: tea.KeyDown})
 	}
 	if sel := branchModel.selectedItem(); sel.label != "comments (3)" {
 		t.Fatalf("expected the comments branch, got %q", sel.label)
@@ -385,55 +385,55 @@ func TestCommandPalette_KeyHandling(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 
 	// Navigation before any render: revealCommandCursor's guard is a no-op.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.commandCursor != 1 {
 		t.Fatalf("cursor = %d after down, want 1", m.commandCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.commandCursor != 0 {
 		t.Fatalf("cursor = %d after up, want 0", m.commandCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.commandCursor != 0 {
 		t.Fatalf("cursor = %d after up at the top, want 0", m.commandCursor)
 	}
 
 	// Pager and edge keys.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyHome})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyHome})
 	if m.commandCursor != 0 {
 		t.Fatalf("cursor = %d after home, want 0", m.commandCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnd})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnd})
 	if m.commandCursor != len(m.filteredCommands())-1 {
 		t.Fatalf("cursor = %d after end, want %d", m.commandCursor, len(m.filteredCommands())-1)
 	}
 
 	// Backspace edits the query; backspacing an empty query is a no-op.
 	for _, r := range []rune("save") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 	if got := string(m.commandQuery); got != "save" {
 		t.Fatalf("query = %q, want %q", got, "save")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if got := string(m.commandQuery); got != "sav" {
 		t.Fatalf("query = %q after backspace, want %q", got, "sav")
 	}
 	for len(m.commandQuery) > 0 {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyBackspace})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyBackspace})
 	if len(m.commandQuery) != 0 {
 		t.Fatalf("query = %q after backspacing an empty query", m.commandQuery)
 	}
 
 	// ctrl+c closes the palette and requests quit.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if m.showCommandPalette {
 		t.Fatal("showCommandPalette = true after ctrl+c")
@@ -449,8 +449,8 @@ func TestCommandPalette_RevealCursorScrolls(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 40, 10) // short palette: the catalog overflows the viewport
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
-	m.View() // renders the palette and seeds commandLineOffsets
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
+	m.render() // renders the palette and seeds commandLineOffsets
 
 	// An out-of-range cursor makes reveal a no-op.
 	m.commandCursor = 999
@@ -458,15 +458,15 @@ func TestCommandPalette_RevealCursorScrolls(t *testing.T) {
 
 	// end jumps to the last row and scrolls the viewport down; moving up
 	// scrolls back once the cursor leaves the visible window.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnd})
-	afterEnd := m.commandViewport.YOffset
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnd})
+	afterEnd := m.commandViewport.YOffset()
 	if afterEnd == 0 {
 		t.Fatalf("end did not scroll the palette down (YOffset = 0)")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	if m.commandViewport.YOffset >= afterEnd {
-		t.Errorf("moving up from the last row did not scroll back (YOffset %d -> %d)", afterEnd, m.commandViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	if m.commandViewport.YOffset() >= afterEnd {
+		t.Errorf("moving up from the last row did not scroll back (YOffset %d -> %d)", afterEnd, m.commandViewport.YOffset())
 	}
 }
 
@@ -476,11 +476,11 @@ func TestCommandPalette_NoMatchingCommands(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 100, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	for _, r := range []rune("zzzzz") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "no matching commands") {
 		t.Errorf("filtered-out palette should show the empty state:\n%s", view)
 	}
@@ -509,12 +509,12 @@ func TestCommandPalette_ViewSizing(t *testing.T) {
 
 	// Full renders at small windows keep the modal inside the terminal.
 	m = resize(m, 20, 8)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
-	if view := stripANSI(m.View()); view == "" {
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
+	if view := stripANSI(m.View().Content); view == "" {
 		t.Fatal("palette view at 20x8 rendered empty")
 	}
 	m = resize(m, 10, 5)
-	if view := stripANSI(m.View()); view == "" {
+	if view := stripANSI(m.View().Content); view == "" {
 		t.Fatal("palette view at 10x5 rendered empty")
 	}
 

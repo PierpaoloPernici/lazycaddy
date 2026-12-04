@@ -3,8 +3,8 @@ package ui
 import (
 	"fmt"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // canReorderSelected reports whether the selected visible structural node has
@@ -71,7 +71,7 @@ func (m *Model) startReorder() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateReorderKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateReorderKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.closeStructuredAdd()

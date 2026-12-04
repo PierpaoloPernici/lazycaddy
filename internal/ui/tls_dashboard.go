@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/tls"
 )
@@ -90,7 +90,7 @@ func (m *Model) refreshTLSDashboard() (tea.Model, tea.Cmd) {
 	return m, m.tlsFetchCmd()
 }
 
-func (m *Model) updateTLSKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateTLSKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "T":
 		m.showTLS = false
@@ -132,10 +132,10 @@ func (m *Model) updateTLSKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) revealTLSCursor() {
-	if m.tlsCursor < m.tlsViewport.YOffset {
+	if m.tlsCursor < m.tlsViewport.YOffset() {
 		m.tlsViewport.SetYOffset(m.tlsCursor)
-	} else if m.tlsCursor >= m.tlsViewport.YOffset+m.tlsViewport.Height {
-		m.tlsViewport.SetYOffset(m.tlsCursor - m.tlsViewport.Height + 1)
+	} else if m.tlsCursor >= m.tlsViewport.YOffset()+m.tlsViewport.Height() {
+		m.tlsViewport.SetYOffset(m.tlsCursor - m.tlsViewport.Height() + 1)
 	}
 }
 
@@ -168,7 +168,7 @@ func (m *Model) tlsView(width, height int) string {
 	m.syncTLSViewport(width, height)
 	content := m.tlsViewport.View()
 	if spans, ok := m.selectionSpans(textPaneTLS); ok {
-		content = renderSelectionOverlay(content, m.tlsViewport.Width, m.tlsViewport.Height, spans)
+		content = renderSelectionOverlay(content, m.tlsViewport.Width(), m.tlsViewport.Height(), spans)
 	}
 	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n\n" + content)
 }
@@ -182,8 +182,8 @@ func (m *Model) syncTLSViewport(width, height int) {
 	if contentH < 1 {
 		contentH = 1
 	}
-	m.tlsViewport.Width = contentW
-	m.tlsViewport.Height = contentH
+	m.tlsViewport.SetWidth(contentW)
+	m.tlsViewport.SetHeight(contentH)
 
 	var b strings.Builder
 	switch m.tlsState {

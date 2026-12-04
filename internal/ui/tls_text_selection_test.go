@@ -31,8 +31,8 @@ func TestTLSGeometries(t *testing.T) {
 
 func TestUpdateTLSKey_Extra(t *testing.T) {
 	m := &Model{tlsCerts: []tls.Certificate{{Subject: "a"}, {Subject: "b"}}, tlsState: tls.FetchAvailable}
-	m.tlsViewport.Height = 10
-	m.tlsViewport.Width = 10
+	m.tlsViewport.SetHeight(10)
+	m.tlsViewport.SetWidth(10)
 	m.tlsViewport.SetContent("a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n")
 	m.tlsCursor = 5
 	m.revealTLSCursor()

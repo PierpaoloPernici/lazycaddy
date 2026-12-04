@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestReorderPlansValidatesAndOpensDiff(t *testing.T) {
@@ -19,9 +19,9 @@ func TestReorderPlansValidatesAndOpensDiff(t *testing.T) {
 	formatter := &fakeFormatter{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
 	m = updated.(*Model)
 	if cmd != nil {
 		t.Fatal("reorder picker returned a command, want none")
@@ -33,7 +33,7 @@ func TestReorderPlansValidatesAndOpensDiff(t *testing.T) {
 		t.Fatalf("reorder targets = %#v, want b.example.test", m.structuredAddReorderTargets)
 	}
 
-	updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("reorder submit did not return validation command")
@@ -62,7 +62,7 @@ func TestReorderPlansValidatesAndOpensDiff(t *testing.T) {
 	if !m.showDiff || !strings.Contains(m.diffTitle, "Move a.example.test after b.example.test") {
 		t.Fatalf("diff state = show:%v title:%q, want reorder diff", m.showDiff, m.diffTitle)
 	}
-	if !strings.Contains(stripANSI(m.View()), "Enter move after") {
+	if !strings.Contains(stripANSI(m.View().Content), "Enter move after") {
 		t.Error("reorder diff footer does not advertise the reorder confirmation")
 	}
 	if formatter.calls != 1 {
@@ -85,9 +85,9 @@ func TestReorderDisabledOnDocumentRowAndSingleBlock(t *testing.T) {
 			m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 			m = resize(m, 120, 30)
 			if tc.name == "single block" {
-				m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+				m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 			}
-			updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+			updated, cmd := m.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
 			m = updated.(*Model)
 			if cmd != nil || m.showStructuredAdd {
 				t.Fatalf("reorder state = cmd:%v show:%v, want no-op", cmd != nil, m.showStructuredAdd)
@@ -103,12 +103,12 @@ func TestReorderCancelClosesPicker(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	if !m.showStructuredAdd {
 		t.Fatal("reorder picker did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "reorder cancelled") {
 		t.Fatalf("cancel state = show:%v status:%q, want closed and cancelled", m.showStructuredAdd, m.statusMessage)
 	}
@@ -124,16 +124,16 @@ func TestReorderSaveReanchorsMovedSourceNode(t *testing.T) {
 	saver := &diskSaver{fs: fs, fakeSaver: fakeSaver{result: app.SaveResult{BackupPath: "config/backups/Caddyfile"}}}
 	m := newLoadedModel(t, loader, &fakeFormatter{}, saver)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("reorder submit did not return validation command")
 	}
 	updated, _ = m.Update(cmd())
 	m = updated.(*Model)
-	updated, saveCmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, saveCmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if saveCmd == nil {
 		t.Fatal("reorder diff did not return save command")
@@ -178,14 +178,14 @@ func runReorderAndSave(t *testing.T, m *Model, row int) *Model {
 		t.Fatalf("row %d out of range (items: %d)", row, len(m.items))
 	}
 	m.cursor = row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	if !m.showStructuredAdd || m.structuredAddMode != structuredAddReorder {
 		t.Fatalf("reorder picker did not open: show:%v mode:%v", m.showStructuredAdd, m.structuredAddMode)
 	}
 	if len(m.structuredAddReorderTargets) == 0 {
 		t.Fatal("reorder picker has no targets")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("reorder submit did not return a validation command")
@@ -195,7 +195,7 @@ func runReorderAndSave(t *testing.T, m *Model, row int) *Model {
 	if m.pendingEdit == nil || !m.showDiff {
 		t.Fatalf("reorder did not reach the diff review: pendingEdit:%v showDiff:%v", m.pendingEdit != nil, m.showDiff)
 	}
-	updated, saveCmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, saveCmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if saveCmd == nil {
 		t.Fatal("reorder diff did not return a save command")
@@ -218,7 +218,7 @@ func TestReorderSaveReanchorsMovedBlockRepeatedNames(t *testing.T) {
 
 		// Expand the site row so the nested handle rows appear.
 		m.cursor = 1 // example.test
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 
 		// rows: doc(0), example.test(1), handle /a(2), handle /b(3), handle /c(4)
 		m = runReorderAndSave(t, m, 4) // move handle /c after handle /a
@@ -249,7 +249,7 @@ func TestReorderSaveReanchorsMovedBlockRepeatedNames(t *testing.T) {
 
 		// Expand the site row so the nested handle rows appear.
 		m.cursor = 1 // example.test
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 
 		// rows: doc(0), example.test(1), small handle(2), big handle /api/*(3)
 		m = runReorderAndSave(t, m, 2) // move the small catch-all after handle /api/*
@@ -319,34 +319,34 @@ func TestReorderPickerNavigation(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	if len(m.structuredAddReorderTargets) != 2 {
 		t.Fatalf("reorder targets = %d, want 2", len(m.structuredAddReorderTargets))
 	}
-	if view := stripANSI(m.View()); !strings.Contains(view, "Move block after") {
+	if view := stripANSI(m.View().Content); !strings.Contains(view, "Move block after") {
 		t.Errorf("reorder picker view missing title:\n%s", view)
 	}
 	if m.structuredAddCursor != 0 {
 		t.Fatalf("initial cursor = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.structuredAddCursor != 1 {
 		t.Fatalf("cursor after down = %d, want 1", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // clamp at the end
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // clamp at the end
 	if m.structuredAddCursor != 1 {
 		t.Fatalf("cursor after clamped down = %d, want 1", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.structuredAddCursor != 0 {
 		t.Fatalf("cursor after up = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp}) // clamp at the start
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp}) // clamp at the start
 	if m.structuredAddCursor != 0 {
 		t.Fatalf("cursor after clamped up = %d, want 0", m.structuredAddCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.showStructuredAdd || !strings.Contains(m.statusMessage, "reorder cancelled") {
 		t.Fatalf("ctrl+c state = show:%v status:%q, want closed and cancelled", m.showStructuredAdd, m.statusMessage)
 	}
@@ -359,12 +359,12 @@ func TestReorderCommandPaletteInvocation(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '?', Text: "?"})
 	for _, r := range []rune("after sibling") {
-		m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = keyPress(t, m, tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.showCommandPalette {
 		t.Fatal("showCommandPalette = true after executing reorder from the palette")
 	}
@@ -386,9 +386,9 @@ func TestReorderValidationErrorBlocksDiff(t *testing.T) {
 	}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("reorder submit did not return a validation command")
@@ -409,8 +409,8 @@ func TestReorderSubmitDefensiveBranches(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	if len(m.structuredAddReorderTargets) != 1 {
 		t.Fatalf("reorder targets = %d, want 1", len(m.structuredAddReorderTargets))
 	}
@@ -425,8 +425,8 @@ func TestReorderSubmitDefensiveBranches(t *testing.T) {
 	// Empty targets: submit is a defensive no-op.
 	m = newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	m.structuredAddReorderTargets = nil
 	updated, cmd = m.submitReorder()
 	if updated != m || cmd != nil {
@@ -436,8 +436,8 @@ func TestReorderSubmitDefensiveBranches(t *testing.T) {
 	// Out-of-range cursor: submit is a defensive no-op.
 	m = newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	m.structuredAddCursor = 99
 	updated, cmd = m.submitReorder()
 	if updated != m || cmd != nil {
@@ -447,8 +447,8 @@ func TestReorderSubmitDefensiveBranches(t *testing.T) {
 	// A planner rejection surfaces as a status message.
 	m = newLoadedModel(t, fakeLoader{state: state}, &fakeFormatter{}, &fakeSaver{})
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	m.structuredAddParent = caddyfile.Node{Kind: caddyfile.KindGlobalOptions, Name: "", Range: caddyfile.SourceRange{Start: 0, End: 1, StartLine: 1}}
 	updated, cmd = m.submitReorder()
 	if cmd != nil {
@@ -480,7 +480,7 @@ func TestReorderReanchorsAfterFormatterShift(t *testing.T) {
 	m = resize(m, 120, 30)
 
 	m.cursor = 1 // example.test
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRight})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyRight})
 	m = runReorderAndSave(t, m, 4) // move handle /c after handle /a
 
 	selected := m.selectedItem()

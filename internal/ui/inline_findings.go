@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // inlineCaddyState captures the last authoritative caddy validate outcome for
@@ -162,7 +162,7 @@ func (m *Model) caddyReviewRowCount() int {
 }
 
 // updateInlineReviewKey handles keys while the review view is open.
-func (m *Model) updateInlineReviewKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateInlineReviewKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "q", "i":
 		m.closeInlineReview()

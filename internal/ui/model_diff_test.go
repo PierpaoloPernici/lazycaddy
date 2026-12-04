@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // TestModelDiff_NoWorkingCopyShowsHint verifies that pressing D before
@@ -19,7 +19,7 @@ func TestModelDiff_NoWorkingCopyShowsHint(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if m.showDiff {
 		t.Error("showDiff = true, want false before validation")
 	}
@@ -38,13 +38,13 @@ func TestModelDiff_OpensModalAfterValidation(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("example.test {\n\trespond ok\n}\n")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("showDiff = false after D, want true")
 	}
-	view := m.View()
+	view := m.View().Content
 	hasMarker := strings.Contains(view, "+") || strings.Contains(view, "@@") || strings.Contains(view, "config/Caddyfile (formatted)")
 	if !hasMarker {
 		t.Errorf("View missing diff markers, got:\n%s", view)
@@ -62,13 +62,13 @@ func TestModelDiff_IdenticalShowsNoChanges(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte(src)}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("showDiff = false after D, want true")
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "no changes") {
 		t.Errorf("View missing 'no changes', got:\n%s", view)
 	}
@@ -83,17 +83,17 @@ func TestModelDiff_EscCloses(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("example.test {\n\trespond ok\n}\n")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("diff modal not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showDiff {
 		t.Error("showDiff = true after Esc, want false")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m = updated.(*Model)
 	if m.quit {
 		t.Error("quit = true after second Esc")
@@ -119,32 +119,32 @@ func TestModelDiff_ScrollKeys(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte(formatted.String())}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 60, 12) // short window so the diff body overflows
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
 	if !m.showDiff {
 		t.Fatal("diff modal not open after D")
 	}
-	initialY := m.diffViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	if m.diffViewport.YOffset <= initialY {
-		t.Errorf("PgDown did not advance scroll: initial=%d, after=%d", initialY, m.diffViewport.YOffset)
+	initialY := m.diffViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if m.diffViewport.YOffset() <= initialY {
+		t.Errorf("PgDown did not advance scroll: initial=%d, after=%d", initialY, m.diffViewport.YOffset())
 	}
-	afterPgDown := m.diffViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	if m.diffViewport.YOffset >= afterPgDown {
-		t.Errorf("PgUp did not retreat scroll: afterPgDown=%d, after=%d", afterPgDown, m.diffViewport.YOffset)
+	afterPgDown := m.diffViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if m.diffViewport.YOffset() >= afterPgDown {
+		t.Errorf("PgUp did not retreat scroll: afterPgDown=%d, after=%d", afterPgDown, m.diffViewport.YOffset())
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	beforeUp := m.diffViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	if m.diffViewport.YOffset <= beforeUp {
-		t.Errorf("Down did not advance scroll: before=%d, after=%d", beforeUp, m.diffViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	beforeUp := m.diffViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	if m.diffViewport.YOffset() <= beforeUp {
+		t.Errorf("Down did not advance scroll: before=%d, after=%d", beforeUp, m.diffViewport.YOffset())
 	}
-	afterDown := m.diffViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	if m.diffViewport.YOffset >= afterDown {
-		t.Errorf("Up did not retreat scroll: afterDown=%d, after=%d", afterDown, m.diffViewport.YOffset)
+	afterDown := m.diffViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	if m.diffViewport.YOffset() >= afterDown {
+		t.Errorf("Up did not retreat scroll: afterDown=%d, after=%d", afterDown, m.diffViewport.YOffset())
 	}
 }
 
@@ -157,10 +157,10 @@ func TestModelFooter_DiffContext(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("example.test {\n\trespond ok\n}\n")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("D")})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'D', Text: "D"})
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Esc close") {
 		t.Errorf("diff footer should show 'Esc close', got:\n%s", view)
 	}
@@ -187,7 +187,7 @@ func TestModelDiff_LongLineTruncated(t *testing.T) {
 	m.diffTitle = "Diff · config/Caddyfile"
 	m.showDiff = true
 	m.syncDiffContent()
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, strings.Repeat("a", 20)) {
 		t.Errorf("View missing the long line content, got:\n%s", view)
 	}

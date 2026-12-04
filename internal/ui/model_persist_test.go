@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // TestModelSave_NoSaverShowsWriteHint verifies that pressing s without
@@ -22,9 +22,9 @@ func TestModelSave_NoSaverShowsWriteHint(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("example.test {\n\trespond ok\n}\n")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if m.showSaveConfirm {
 		t.Error("showSaveConfirm = true, want false without saver")
 	}
@@ -43,7 +43,7 @@ func TestModelSave_NoWorkingCopyShowsHint(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver)
 	m = resize(m, 80, 24)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if m.showSaveConfirm {
 		t.Error("showSaveConfirm = true, want false before validation")
 	}
@@ -69,9 +69,9 @@ func TestModelSave_FailedValidationBlocksSave(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if m.showSaveConfirm {
 		t.Error("showSaveConfirm = true, want false after failed validation")
 	}
@@ -98,9 +98,9 @@ func TestModelSave_NoChangesShowsHint(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if m.showSaveConfirm {
 		t.Error("showSaveConfirm = true, want false")
 	}
@@ -123,13 +123,13 @@ func TestModelSave_OpensConfirmation(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if !m.showSaveConfirm {
 		t.Fatal("showSaveConfirm = false, want true")
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "config/Caddyfile") {
 		t.Errorf("View missing config path:\n%s", view)
 	}
@@ -157,13 +157,13 @@ func TestModelSave_EscCancels(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if !m.showSaveConfirm {
 		t.Fatal("confirm modal not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showSaveConfirm {
 		t.Error("showSaveConfirm = true after Esc, want false")
 	}
@@ -190,13 +190,13 @@ func TestModelSave_EnterTriggersSave(t *testing.T) {
 	saver := &fakeSaver{result: app.SaveResult{BackupPath: "config/backups/Caddyfile.bak"}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if !m.showSaveConfirm {
 		t.Fatal("confirm modal not open")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter must return a tea.Cmd")
@@ -249,10 +249,10 @@ func TestModelSave_ConflictStatus(t *testing.T) {
 	saver := &fakeSaver{err: app.ErrConflict}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	msg := cmd()
 	updated, _ = m.Update(msg)
@@ -275,10 +275,10 @@ func TestModelSave_SaveErrorShowsBackup(t *testing.T) {
 	saver := &fakeSaver{err: &app.SaveError{BackupPath: "config/backups/Caddyfile.bak", Err: errors.New("boom")}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	msg := cmd()
 	updated, _ = m.Update(msg)
@@ -303,10 +303,10 @@ func TestModelSave_GenericErrorStatus(t *testing.T) {
 	saver := &fakeSaver{err: errors.New("boom")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	msg := cmd()
 	updated, _ = m.Update(msg)
@@ -331,10 +331,10 @@ func TestModelSave_BusyIgnored(t *testing.T) {
 	saver := &fakeSaver{result: app.SaveResult{BackupPath: "x"}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd1 := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd1 := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if !m.saving {
 		t.Error("saving = false, want true")
@@ -342,7 +342,7 @@ func TestModelSave_BusyIgnored(t *testing.T) {
 	if cmd1 == nil {
 		t.Fatal("Enter must return cmd")
 	}
-	_, cmd2 := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	_, cmd2 := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 	if cmd2 != nil {
 		t.Error("s while saving must return nil cmd")
 	}
@@ -366,10 +366,10 @@ func TestModelFooter_SaveConfirmContext(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	view := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Enter save") {
 		t.Errorf("footer should show Enter save, got:\n%s", view)
 	}
@@ -387,7 +387,7 @@ func TestModelReload_NoReloaderShowsHint(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}) // no reloader
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if cmd != nil {
 		t.Errorf("expected nil cmd when reloader is nil, got %v", cmd)
 	}
@@ -409,7 +409,7 @@ func TestModelReload_NoWorkingCopyShowsHint(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, reloader)
 	m = resize(m, 80, 24)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if m.showReloadConfirm {
 		t.Error("showReloadConfirm = true, want false before validation")
 	}
@@ -432,9 +432,9 @@ func TestModelReload_NotValidatedBlocks(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if m.showReloadConfirm {
 		t.Error("showReloadConfirm = true, want false after failed validation")
 	}
@@ -459,9 +459,9 @@ func TestModelReload_UnsavedChangesBlock(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if m.showReloadConfirm {
 		t.Error("showReloadConfirm = true, want false when working copy differs from disk")
 	}
@@ -484,16 +484,16 @@ func TestModelReload_AlreadyLoadedBlocks(t *testing.T) {
 	reloader := &fakeReloader{result: app.ReloadResult{Endpoint: "http://localhost:2019", LoadedAt: time.Now()}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	m.Update(cmd()) // deliver the successful reload result
 	if m.loaded != loadedMatches {
 		t.Fatalf("precondition: loaded = %v, want loadedMatches", m.loaded)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if m.showReloadConfirm {
 		t.Error("showReloadConfirm = true, want false when already loaded")
 	}
@@ -517,9 +517,9 @@ func TestModelReload_OpensConfirmation(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if !m.showReloadConfirm {
 		t.Fatal("showReloadConfirm = false, want true")
 	}
@@ -543,13 +543,13 @@ func TestModelReload_ConfirmNamesEndpoint(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if !m.showReloadConfirm {
 		t.Fatal("showReloadConfirm = false, want true")
 	}
-	view := m.View()
+	view := m.View().Content
 	visible := stripANSI(view)
 	for _, want := range []string{"RELOAD CONFIG", "http://localhost:2019", "config/Caddyfile", "Enter reload", "Esc cancel"} {
 		if !strings.Contains(visible, want) {
@@ -575,13 +575,13 @@ func TestModelReload_EscCancels(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if !m.showReloadConfirm {
 		t.Fatal("confirm modal not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showReloadConfirm {
 		t.Error("showReloadConfirm = true after Esc, want false")
 	}
@@ -606,13 +606,13 @@ func TestModelReload_EnterTriggersReload(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if !m.showReloadConfirm {
 		t.Fatal("confirm modal not open")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("Enter must return a tea.Cmd")
@@ -643,10 +643,10 @@ func TestModelReload_SuccessSetsLoaded(t *testing.T) {
 	reloader := &fakeReloader{result: app.ReloadResult{Endpoint: "http://localhost:2019", LoadedAt: time.Now()}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	m.Update(cmd()) // deliver the successful reload result
 	if m.loaded != loadedMatches {
@@ -715,7 +715,7 @@ func TestModelReload_BusyIgnored(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 80, 24)
 	m.reloading = true
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'r', Text: "r"})
 	if cmd != nil {
 		t.Error("r while reloading must return nil cmd")
 	}
@@ -741,10 +741,10 @@ func TestModelReload_SaveTransitionsToStale(t *testing.T) {
 	saver := &fakeSaver{result: app.SaveResult{BackupPath: "config/backups/Caddyfile.bak"}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	m.Update(cmd()) // deliver the successful save result
 	if m.loaded != loadedStale {
@@ -766,14 +766,14 @@ func TestModelReload_FooterShowsKey(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, reloader)
 	m = resize(m, 120, 30)
-	if !strings.Contains(stripANSI(m.View()), "? commands") {
-		t.Errorf("View missing command-palette hint with reloader configured:\n%s", m.View())
+	if !strings.Contains(stripANSI(m.View().Content), "? commands") {
+		t.Errorf("View missing command-palette hint with reloader configured:\n%s", m.View().Content)
 	}
 	// Without a reloader the key must be absent.
 	m2 := newLoadedModel(t, fakeLoader{state: state})
 	m2 = resize(m2, 120, 30)
-	if !strings.Contains(stripANSI(m2.View()), "? commands") {
-		t.Errorf("View missing command-palette hint without a reloader:\n%s", m2.View())
+	if !strings.Contains(stripANSI(m2.View().Content), "? commands") {
+		t.Errorf("View missing command-palette hint without a reloader:\n%s", m2.View().Content)
 	}
 }
 
@@ -788,13 +788,13 @@ func TestModelReload_HeaderBadgeLoaded(t *testing.T) {
 	reloader := &fakeReloader{result: app.ReloadResult{Endpoint: "http://localhost:2019", LoadedAt: time.Now()}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 120, 30)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'r', Text: "r"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	m.Update(cmd())
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "LOADED") {
 		t.Errorf("View missing LOADED badge:\n%s", view)
 	}
@@ -812,13 +812,13 @@ func TestModelReload_HeaderBadgeStale(t *testing.T) {
 	saver := &fakeSaver{result: app.SaveResult{BackupPath: "config/backups/Caddyfile.bak"}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 120, 30)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	m.Update(cmd())
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "STALE") {
 		t.Errorf("View missing STALE badge:\n%s", view)
 	}
@@ -837,13 +837,13 @@ func TestModelReload_HeaderBadgeNotVerified(t *testing.T) {
 	reloader := &fakeReloader{}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, reloader)
 	m = resize(m, 120, 30)
-	if !strings.Contains(m.View(), "NOT VERIFIED") {
-		t.Errorf("View missing NOT VERIFIED badge in the initial state:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "NOT VERIFIED") {
+		t.Errorf("View missing NOT VERIFIED badge in the initial state:\n%s", m.View().Content)
 	}
 	// The longer NOT VERIFIED badge must still fit at 80 and even 40 columns.
 	for _, w := range []int{80, 40} {
 		m2 := resize(m, w, 24)
-		view := m2.View()
+		view := m2.View().Content
 		if !strings.Contains(view, "NOT VERIFIED") {
 			t.Errorf("width %d: NOT VERIFIED badge missing, view:\n%s", w, view)
 		}
@@ -855,8 +855,8 @@ func TestModelReload_HeaderBadgeNotVerified(t *testing.T) {
 	// Without a reloader the badge must not appear at all.
 	m = newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	if strings.Contains(m.View(), "NOT VERIFIED") {
-		t.Errorf("View shows NOT VERIFIED badge without a reloader:\n%s", m.View())
+	if strings.Contains(m.View().Content, "NOT VERIFIED") {
+		t.Errorf("View shows NOT VERIFIED badge without a reloader:\n%s", m.View().Content)
 	}
 }
 

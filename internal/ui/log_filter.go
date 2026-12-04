@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
@@ -139,7 +139,7 @@ func (m *Model) clearLogFilter() {
 
 // showLogFilter state is stored on Model (added below via patch).
 
-func (m *Model) updateLogFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateLogFilterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		m.closeLogFilter()
@@ -157,8 +157,8 @@ func (m *Model) updateLogFilterKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+u":
 		m.logFilterQuery = nil
 	default:
-		if msg.Type == tea.KeyRunes && len(msg.Runes) > 0 {
-			m.logFilterQuery = append(m.logFilterQuery, msg.Runes...)
+		if len(msg.Text) > 0 {
+			m.logFilterQuery = append(m.logFilterQuery, []rune(msg.Text)...)
 		}
 	}
 	return m, nil

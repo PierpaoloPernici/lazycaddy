@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // showDiffModal opens the shared diff modal with the given lines and
@@ -120,7 +120,7 @@ func hasDiffHunks(lines []diff.Line) bool {
 // the rollback confirmation (which requires writable mode) and Esc
 // returns to the backup list. The read-only D flow keeps its current
 // behavior.
-func (m *Model) updateDiffKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateDiffKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if dx, dy, ok := shiftSelectionDelta(msg); ok {
 		m.shiftTextCursor(dx, dy)
 		return m, nil
@@ -230,7 +230,7 @@ func (m *Model) jumpHunk(delta int) {
 	}
 	target := hunks[m.diffHunkCursor]
 	m.syncDiffContent()
-	if target < m.diffViewport.YOffset || target >= m.diffViewport.YOffset+m.diffViewport.Height {
+	if target < m.diffViewport.YOffset() || target >= m.diffViewport.YOffset()+m.diffViewport.Height() {
 		m.diffViewport.SetYOffset(target)
 	}
 }
@@ -286,8 +286,8 @@ func (m *Model) syncDiffContent() {
 	if bodyH < 1 {
 		bodyH = 1
 	}
-	m.diffViewport.Width = bodyW
-	m.diffViewport.Height = bodyH
+	m.diffViewport.SetWidth(bodyW)
+	m.diffViewport.SetHeight(bodyH)
 	m.diffViewport.SetContent(m.diffBody(bodyW))
 }
 
@@ -402,7 +402,7 @@ func (m *Model) diffView(width, height int) string {
 	// (e.g. the terminal was resized while the diff modal was open).
 	// Re-syncing resets the scroll; doing it on every render would
 	// make PgUp / PgDown unusable.
-	if m.diffViewport.Height != bodyH {
+	if m.diffViewport.Height() != bodyH {
 		m.syncDiffContent()
 	}
 	// The title (path + summary + action hints) is truncated so a long
@@ -410,7 +410,7 @@ func (m *Model) diffView(width, height int) string {
 	title = truncateToWidth(title, paneContentW-2)
 	content := m.diffViewport.View()
 	if spans, ok := m.selectionSpans(textPaneDiff); ok {
-		content = renderSelectionOverlay(content, m.diffViewport.Width, m.diffViewport.Height, spans)
+		content = renderSelectionOverlay(content, m.diffViewport.Width(), m.diffViewport.Height(), spans)
 	}
 	return boxStyleFor(focusedPaneStyle, paneContentW, height).Render(activeTitleStyle.Render(title) + "\n" + content)
 }

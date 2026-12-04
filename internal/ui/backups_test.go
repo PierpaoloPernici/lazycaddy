@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/backup"
@@ -81,7 +81,7 @@ func backupEntry(t *testing.T, dir, name string, seq int, source string) backup.
 // executed for the modal to open.
 func pressB(t *testing.T, m *Model) *Model {
 	t.Helper()
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("B")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'B', Text: "B"})
 	if cmd == nil {
 		t.Fatal("B returned no command")
 	}
@@ -95,7 +95,7 @@ func pressB(t *testing.T, m *Model) *Model {
 // confirmation), so the flow proceeds exactly as in the real TUI.
 func pressEnter(t *testing.T, m *Model) *Model {
 	t.Helper()
-	updated, cmd := press(m, tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd := press(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd != nil {
 		next, _ := updated.Update(cmd())
 		return next.(*Model)
@@ -126,7 +126,7 @@ func TestBackups_BOpensList(t *testing.T) {
 	if len(m.backups) != 2 {
 		t.Fatalf("backups = %d, want 2", len(m.backups))
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Backups") || !strings.Contains(view, "config/Caddyfile") {
 		t.Errorf("backup modal view missing title or source path:\n%s", view)
 	}
@@ -142,7 +142,7 @@ func TestBackups_UnavailableWithoutRollbacker(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("B")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'B', Text: "B"})
 	if cmd != nil {
 		t.Fatalf("B returned a command without a rollbacker, want a status hint only")
 	}
@@ -163,8 +163,8 @@ func TestBackups_EmptyListShowsHint(t *testing.T) {
 	if !m.showBackups {
 		t.Fatal("showBackups = false for an empty list")
 	}
-	if !strings.Contains(m.View(), "no backups for this document yet") {
-		t.Errorf("empty list hint missing:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "no backups for this document yet") {
+		t.Errorf("empty list hint missing:\n%s", m.View().Content)
 	}
 }
 
@@ -246,7 +246,7 @@ func TestBackups_EscCloses(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, rb)
 	m = resize(m, 80, 24)
 	m = pressB(t, m)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showBackups {
 		t.Fatal("showBackups = true after Esc")
 	}
@@ -259,34 +259,34 @@ func TestBackups_NavigationRevealsCursor(t *testing.T) {
 	m := &Model{
 		backups: []backup.Entry{{}, {}, {}},
 	}
-	m.backupViewport.Height = 1
+	m.backupViewport.SetHeight(1)
 	m.backupViewport.SetContent("a\nb\nc")
 
-	updated, _ := m.updateBackupsKey(tea.KeyMsg{Type: tea.KeyDown})
+	updated, _ := m.updateBackupsKey(tea.KeyPressMsg{Code: tea.KeyDown})
 	m = updated.(*Model)
 	if m.backupCursor != 1 {
 		t.Fatalf("cursor after down = %d, want 1", m.backupCursor)
 	}
-	if m.backupViewport.YOffset != 1 {
-		t.Errorf("viewport after down = %d, want 1", m.backupViewport.YOffset)
+	if m.backupViewport.YOffset() != 1 {
+		t.Errorf("viewport after down = %d, want 1", m.backupViewport.YOffset())
 	}
 
-	updated, _ = m.updateBackupsKey(tea.KeyMsg{Type: tea.KeyUp})
+	updated, _ = m.updateBackupsKey(tea.KeyPressMsg{Code: tea.KeyUp})
 	m = updated.(*Model)
 	if m.backupCursor != 0 {
 		t.Fatalf("cursor after up = %d, want 0", m.backupCursor)
 	}
-	if m.backupViewport.YOffset != 0 {
-		t.Errorf("viewport after up = %d, want 0", m.backupViewport.YOffset)
+	if m.backupViewport.YOffset() != 0 {
+		t.Errorf("viewport after up = %d, want 0", m.backupViewport.YOffset())
 	}
 
 	// The cursor stops at both ends of the list.
-	m.updateBackupsKey(tea.KeyMsg{Type: tea.KeyUp})
+	m.updateBackupsKey(tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.backupCursor != 0 {
 		t.Errorf("cursor moved above first entry: %d", m.backupCursor)
 	}
 	m.backupCursor = len(m.backups) - 1
-	m.updateBackupsKey(tea.KeyMsg{Type: tea.KeyDown})
+	m.updateBackupsKey(tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.backupCursor != len(m.backups)-1 {
 		t.Errorf("cursor moved past last entry: %d", m.backupCursor)
 	}
@@ -299,7 +299,7 @@ func TestBackups_FooterUsesCommandPalette(t *testing.T) {
 	rb := &fakeRollbacker{}
 	m := newLoadedModel(t, fakeLoader{state: state}, rb)
 	m = resize(m, 80, 24)
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(stripANSI(view), "? commands") {
 		t.Errorf("footer missing the command-palette hint:\n%s", view)
 	}
@@ -341,11 +341,11 @@ func TestBackups_RollbackFullFlow(t *testing.T) {
 	if !m.showRollbackConfirm {
 		t.Fatal("rollback confirmation modal did not open")
 	}
-	confirmView := m.View()
+	confirmView := m.View().Content
 	if !strings.Contains(confirmView, "Rollback") || !strings.Contains(confirmView, "Caddyfile") {
 		t.Errorf("confirmation view missing target or title:\n%s", confirmView)
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd == nil {
 		t.Fatal("confirmation Enter returned no command")
 	}
@@ -396,7 +396,7 @@ func TestBackups_RollbackCancellationLeavesNothingChanged(t *testing.T) {
 	if !m.showRollbackConfirm {
 		t.Fatal("rollback confirmation modal did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc}) // cancel
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc}) // cancel
 
 	if rb.rollbackCalls != 0 {
 		t.Fatalf("rollback called %d times despite cancellation", rb.rollbackCalls)
@@ -429,8 +429,8 @@ func TestBackups_RollbackReadOnlyNotOffered(t *testing.T) {
 	m = resize(m, 80, 24)
 
 	m = pressB(t, m)
-	if !strings.Contains(m.View(), "rollback unavailable") {
-		t.Errorf("read-only rollback hint missing:\n%s", m.View())
+	if !strings.Contains(m.View().Content, "rollback unavailable") {
+		t.Errorf("read-only rollback hint missing:\n%s", m.View().Content)
 	}
 	m = pressEnter(t, m) // compare only
 	if m.pendingRollback != nil {
@@ -461,7 +461,7 @@ func TestRollback_ConflictStatus(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -494,7 +494,7 @@ func TestRollback_ValidationFailureStatus(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -522,7 +522,7 @@ func TestRollback_RestoreFailureStatus(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -567,7 +567,7 @@ func TestRollback_StateRefreshAndWatcherRearm(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -675,7 +675,7 @@ func TestRollback_GraphReloadFailureSeedsMonitorWithRestoredBytes(t *testing.T) 
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -735,7 +735,7 @@ func TestRollback_GraphReloadAndReadCurrentFailKeepMonitorReference(t *testing.T
 	m = pressEnter(t, m) // confirmation
 	// The restored file becomes unreadable before the rollback re-seed.
 	rb.readErr = errors.New("restored file unreadable")
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -763,10 +763,10 @@ func TestBackups_StaleCompareMessageDiscarded(t *testing.T) {
 	if m.backupDocPath != "Caddyfile" {
 		t.Fatalf("backupDocPath = %q, want the root document", m.backupDocPath)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	// Move the selection to the imported document and reopen for it.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // site node
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // common.conf document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // site node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // common.conf document row
 	m = pressB(t, m)
 	if m.backupDocPath != "common.conf" {
 		t.Fatalf("backupDocPath = %q, want the imported document", m.backupDocPath)
@@ -806,7 +806,7 @@ func TestBackups_RollbackPassesSnapshotDocumentSet(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -889,7 +889,7 @@ func TestBackups_QuitKey(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeRollbacker{})
 	m = resize(m, 80, 24)
 	m = pressB(t, m)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	m = updated.(*Model)
 	if cmd == nil {
 		t.Fatal("ctrl+c in the backup modal did not request quit")
@@ -904,9 +904,9 @@ func TestBackups_PageKeys(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state}, &fakeRollbacker{entries: []backup.Entry{entry}})
 	m = resize(m, 80, 24)
 	m = pressB(t, m)
-	m.View() // sizes the backup viewport
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+	m.render() // sizes the backup viewport
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	if !m.showBackups {
 		t.Fatal("pager keys closed the backup modal")
 	}
@@ -923,7 +923,7 @@ func TestBackups_CompareBackupReadError(t *testing.T) {
 	m = pressB(t, m)
 	m.backups = []backup.Entry{entry}
 	m.backupCursor = 0
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd == nil {
 		t.Fatal("Enter in the backup modal returned no compare command")
 	}
@@ -946,7 +946,7 @@ func TestRollbackConfirm_QuitAndNoPending(t *testing.T) {
 	m.showRollbackConfirm = true
 
 	// ctrl+c quits from the rollback confirmation.
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if cmd == nil {
 		t.Fatal("ctrl+c in the rollback confirmation did not request quit")
 	}
@@ -955,7 +955,7 @@ func TestRollbackConfirm_QuitAndNoPending(t *testing.T) {
 	m = updated.(*Model)
 	m.pendingRollback = nil
 	m.showRollbackConfirm = true
-	updated, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	if cmd != nil || m.rollingBack {
 		t.Errorf("Enter without a pending rollback returned (%v, %v)", cmd != nil, m.rollingBack)
@@ -984,7 +984,7 @@ func TestRollback_RetentionError(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m) // compare
 	m = pressEnter(t, m) // confirmation
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 	if !strings.Contains(m.statusMessage, "retention cleanup failed") {
@@ -1019,7 +1019,7 @@ func TestRollback_RefreshWithoutLoader(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 
@@ -1057,7 +1057,7 @@ func TestRollback_GenericError(t *testing.T) {
 	m = pressB(t, m)
 	m = pressEnter(t, m)
 	m = pressEnter(t, m)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	updated, _ := m.Update(cmd())
 	m = updated.(*Model)
 	if !strings.Contains(m.statusMessage, "✗ rollback failed: permission denied") {
@@ -1100,7 +1100,7 @@ func TestBackups_FooterRollbackHint(t *testing.T) {
 	if !m.showBackups {
 		t.Fatal("showBackups = false after B")
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "Enter/→ compare & rollback") {
 		t.Errorf("rollback-capable backups footer missing the hint, got:\n%s", view)
 	}

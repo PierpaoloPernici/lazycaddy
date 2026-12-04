@@ -5,16 +5,16 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestModelFormatAndValidate_DisabledWithoutGraph(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("x")}
 	m := New(fakeLoader{state: nil, err: &noSuchFile{path: "missing"}}, formatter, nil, nil, nil, nil, nil, nil, testVersion, nil, nil, nil)
 	m.Load()
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd != nil {
 		t.Errorf("expected nil cmd when no state, got %v", cmd)
 	}
@@ -28,7 +28,7 @@ func TestModelFormatAndValidate_NoFormatterShowsHint(t *testing.T) {
 		"config/Caddyfile": "example.test {\n}\n",
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state}) // no formatter
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd != nil {
 		t.Errorf("expected nil cmd when formatter is nil, got %v", cmd)
 	}
@@ -46,7 +46,7 @@ func TestModelFormatAndValidate_InvokesFormatter(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{formatted: []byte("formatted")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd == nil {
 		t.Fatal("expected tea.Cmd from v keypress")
 	}
@@ -75,7 +75,7 @@ func TestModelFormatAndValidate_SuccessStoresWorkingCopy(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{formatted: []byte("formatted")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	msg := cmd()
 	m.Update(msg) // process the result
 	if string(m.workingBytes) != "formatted" {
@@ -108,7 +108,7 @@ func TestModelFormatAndValidate_FailureRevealsFirstError(t *testing.T) {
 		err:         errors.New("caddy exit 1"),
 	}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	msg := cmd()
 	m.Update(msg) // process the result
 	// A failed v no longer forces the diagnostics modal open: it reveals the
@@ -144,7 +144,7 @@ func TestModelFormatAndValidate_FailureEmptyDiags(t *testing.T) {
 	}))
 	formatter := &fakeFormatter{err: errors.New("caddy exit 1")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	msg := cmd()
 	m.Update(msg)
 	if m.showDiagnostics {
@@ -181,31 +181,31 @@ func TestModelDiagnosticsList_Navigation(t *testing.T) {
 		t.Fatalf("diagCursor = %d, want 0 on open", m.diagCursor)
 	}
 	// j moves down
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
 	if m.diagCursor != 1 {
 		t.Errorf("diagCursor = %d, want 1 after j", m.diagCursor)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
 	if m.diagCursor != 2 {
 		t.Errorf("diagCursor = %d, want 2 after second j", m.diagCursor)
 	}
 	// Clamp at the end
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'j', Text: "j"})
 	if m.diagCursor != 2 {
 		t.Errorf("diagCursor = %d, want 2 (clamped at end)", m.diagCursor)
 	}
 	// k moves up
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'k', Text: "k"})
 	if m.diagCursor != 1 {
 		t.Errorf("diagCursor = %d, want 1 after k", m.diagCursor)
 	}
 	// Arrow keys also work
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
 	if m.diagCursor != 2 {
 		t.Errorf("diagCursor = %d, want 2 after KeyDown", m.diagCursor)
 	}
 	// Esc closes
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showDiagnostics {
 		t.Error("showDiagnostics = true, want false after Esc")
 	}
@@ -221,7 +221,7 @@ func TestModelFormatAndValidate_BusyIsIgnored(t *testing.T) {
 	formatter := &fakeFormatter{formatted: []byte("formatted")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	// First v starts the invocation.
-	_, cmd1 := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd1 := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if !m.busy {
 		t.Error("busy = false after first v, want true")
 	}
@@ -229,7 +229,7 @@ func TestModelFormatAndValidate_BusyIsIgnored(t *testing.T) {
 		t.Fatal("first v must return a tea.Cmd")
 	}
 	// Second v while busy is a no-op.
-	_, cmd2 := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd2 := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd2 != nil {
 		t.Error("second v must return nil cmd while busy")
 	}
@@ -257,12 +257,12 @@ func TestModelFormatAndValidate_NoExtraReads(t *testing.T) {
 	state := stateFor(t, "config/Caddyfile", readFile)
 	formatter := &fakeFormatter{formatted: []byte("formatted")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	m.View()
+	m.render()
 	beforeReads := calls["config/Caddyfile"]
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
-	m.View()
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	m.render()
 	m.Update(cmd())
-	m.View()
+	m.render()
 	if got := calls["config/Caddyfile"] - beforeReads; got != 0 {
 		t.Errorf("file reads triggered by v = %d, want 0 (no-write contract violated)", got)
 	}
@@ -285,7 +285,7 @@ func TestModelFormatAndValidate_ZeroTimeoutDoesNotCancelContext(t *testing.T) {
 	if m.validatorTimeout != 0 {
 		t.Fatalf("precondition: m.validatorTimeout = %s, want 0", m.validatorTimeout)
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	if cmd == nil {
 		t.Fatal("expected tea.Cmd from v keypress")
 	}
@@ -317,7 +317,7 @@ func TestModelFormatAndValidate_InfoDiagnosticsFilteredOut(t *testing.T) {
 	formatter := &fakeFormatter{diagnostics: diags, err: errors.New("caddy exit 1")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
 	// A failed v does not open the modal; the outcome retains only the
 	// error-level diagnostic for the review and the source overlay.
@@ -336,13 +336,13 @@ func TestModelFormatAndValidate_InfoDiagnosticsFilteredOut(t *testing.T) {
 	if m.sourceRevealLine != 47 {
 		t.Errorf("first error line not revealed, got %d", m.sourceRevealLine)
 	}
-	view := m.View()
+	view := m.View().Content
 	if strings.Contains(view, "info noise") {
 		t.Errorf("View should not contain info diagnostic, but does:\n%s", view)
 	}
 	// The filtered error is listed in the i review, not in the source view.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
-	review := stripANSI(m.View())
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'i', Text: "i"})
+	review := stripANSI(m.View().Content)
 	if !strings.Contains(review, "module not registered") {
 		t.Errorf("review missing the error diagnostic:\n%s", review)
 	}
@@ -365,7 +365,7 @@ func TestModelFormatAndValidate_AllInfoShowsStatusNotModal(t *testing.T) {
 	}
 	formatter := &fakeFormatter{diagnostics: diags, err: errors.New("caddy exit 1")}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
 	if m.showDiagnostics {
 		t.Error("showDiagnostics = true, want false when no errors after filtering")
@@ -393,7 +393,7 @@ func TestModelDiagnosticsView_LongMessageTruncated(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 60, 20) // narrow window
 	m = openDiagnosticsModal(m, diags)
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "…") {
 		t.Errorf("expected the long message to be truncated with '…', view:\n%s", view)
 	}
@@ -424,11 +424,11 @@ func TestModelDiagnosticsDetail_EnterOpensDetail(t *testing.T) {
 	if m.showDetail {
 		t.Fatal("detail must not be open initially")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
 	if !m.showDetail {
 		t.Error("showDetail = false after Enter, want true")
 	}
-	view := m.View()
+	view := m.View().Content
 	for _, want := range []string{
 		"config/Caddyfile",
 		"47",
@@ -454,7 +454,7 @@ func TestModelDiagnosticsDetail_PlusOpensDetail(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '+', Text: "+"})
 	if !m.showDetail {
 		t.Error("showDetail = false after '+', want true ('+' is an alias for Enter)")
 	}
@@ -473,11 +473,11 @@ func TestModelDiagnosticsDetail_EscReturnsToList(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter}) // open detail
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter}) // open detail
 	if !m.showDetail {
 		t.Fatal("detail should be open after Enter")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc}) // back to list
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc}) // back to list
 	if m.showDetail {
 		t.Error("showDetail = true after Esc from detail, want false")
 	}
@@ -499,7 +499,7 @@ func TestModelDiagnosticsDetail_EscClosesModal(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 80, 24)
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc}) // Esc from list
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc}) // Esc from list
 	if m.showDiagnostics {
 		t.Error("showDiagnostics = true after Esc from list, want false")
 	}
@@ -523,8 +523,8 @@ func TestModelDiagnosticsDetail_LongMessageWraps(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 60, 24)
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	view := m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	view := m.View().Content
 	for i, line := range strings.Split(view, "\n") {
 		if w := lipgloss.Width(stripANSI(line)); w > 60 {
 			t.Errorf("rendered line %d is %d columns wide, exceeds the 60-column window:\n%s", i+1, w, line)
@@ -554,16 +554,16 @@ func TestModelDiagnosticsDetail_PgUpPgDownScroll(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 60, 12) // short window so the body overflows
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	initialY := m.detailViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	if m.detailViewport.YOffset <= initialY {
-		t.Errorf("PgDown did not advance scroll: initial=%d, after=%d", initialY, m.detailViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	initialY := m.detailViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if m.detailViewport.YOffset() <= initialY {
+		t.Errorf("PgDown did not advance scroll: initial=%d, after=%d", initialY, m.detailViewport.YOffset())
 	}
-	afterPgDown := m.detailViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	if m.detailViewport.YOffset >= afterPgDown {
-		t.Errorf("PgUp did not retreat scroll: afterPgDown=%d, after=%d", afterPgDown, m.detailViewport.YOffset)
+	afterPgDown := m.detailViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if m.detailViewport.YOffset() >= afterPgDown {
+		t.Errorf("PgUp did not retreat scroll: afterPgDown=%d, after=%d", afterPgDown, m.detailViewport.YOffset())
 	}
 }
 
@@ -581,16 +581,16 @@ func TestModelDiagnosticsDetail_ArrowKeysScroll(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 60, 12)
 	m = openDiagnosticsModal(m, diags)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	initialY := m.detailViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	if m.detailViewport.YOffset <= initialY {
-		t.Errorf("Down arrow did not advance scroll: initial=%d, after=%d", initialY, m.detailViewport.YOffset)
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	initialY := m.detailViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	if m.detailViewport.YOffset() <= initialY {
+		t.Errorf("Down arrow did not advance scroll: initial=%d, after=%d", initialY, m.detailViewport.YOffset())
 	}
-	afterDown := m.detailViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	if m.detailViewport.YOffset >= afterDown {
-		t.Errorf("Up arrow did not retreat scroll: afterDown=%d, after=%d", afterDown, m.detailViewport.YOffset)
+	afterDown := m.detailViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	if m.detailViewport.YOffset() >= afterDown {
+		t.Errorf("Up arrow did not retreat scroll: afterDown=%d, after=%d", afterDown, m.detailViewport.YOffset())
 	}
 }
 
@@ -609,12 +609,12 @@ func TestModelDiagnosticsDetail_ListStillTruncates(t *testing.T) {
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 60, 24)
 	m = openDiagnosticsModal(m, diags)
-	listView := m.View()
+	listView := m.View().Content
 	if !strings.Contains(listView, "…") {
 		t.Errorf("list view should still truncate with '…', got:\n%s", listView)
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	detailView := m.View()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEnter})
+	detailView := m.View().Content
 	for _, want := range []string{"Path", "Line", "Severity"} {
 		if !strings.Contains(detailView, want) {
 			t.Errorf("detail view should show structured field %q, got:\n%s", want, detailView)

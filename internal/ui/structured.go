@@ -8,10 +8,10 @@ import (
 	"sort"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/diff"
 	"github.com/PierpaoloPernici/lazycaddy/internal/validator"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // structuredInput is the deliberately small single-line editor used by the
@@ -53,21 +53,23 @@ const (
 // commentTemplate seeds the editor temp file for a comment insertion.
 const commentTemplate = "# \n"
 
-func (i *structuredInput) update(msg tea.KeyMsg) {
-	switch msg.Type {
-	case tea.KeyRunes:
-		if len(msg.Runes) == 0 {
-			return
-		}
+func (i *structuredInput) update(msg tea.KeyPressMsg) {
+	// Bubble Tea v2 carries printable input in Text and every other key in
+	// Code, so printable input is handled before the key switch.
+	if len(msg.Text) > 0 {
 		remaining := maxStructuredInputRunes - len(i.value)
 		if remaining <= 0 {
 			return
 		}
-		if len(msg.Runes) > remaining {
-			msg.Runes = msg.Runes[:remaining]
+		inserted := []rune(msg.Text)
+		if len(inserted) > remaining {
+			inserted = inserted[:remaining]
 		}
-		i.value = append(i.value[:i.cursor], append(append([]rune(nil), msg.Runes...), i.value[i.cursor:]...)...)
-		i.cursor += len(msg.Runes)
+		i.value = append(i.value[:i.cursor], append(append([]rune(nil), inserted...), i.value[i.cursor:]...)...)
+		i.cursor += len(inserted)
+		return
+	}
+	switch msg.Code {
 	case tea.KeyBackspace:
 		if i.cursor > 0 {
 			i.value = append(i.value[:i.cursor-1], i.value[i.cursor:]...)
@@ -85,10 +87,21 @@ func (i *structuredInput) update(msg tea.KeyMsg) {
 		if i.cursor < len(i.value) {
 			i.cursor++
 		}
-	case tea.KeyHome, tea.KeyCtrlA:
+	case tea.KeyHome:
 		i.cursor = 0
-	case tea.KeyEnd, tea.KeyCtrlE:
+	case tea.KeyEnd:
 		i.cursor = len(i.value)
+	}
+	// Ctrl+a and Ctrl+e keep the Emacs-style bindings the field had before
+	// Bubble Tea v2 removed the KeyCtrl* constants: a control character is a
+	// code plus a modifier.
+	if msg.Mod&tea.ModCtrl != 0 {
+		switch msg.Code {
+		case 'a':
+			i.cursor = 0
+		case 'e':
+			i.cursor = len(i.value)
+		}
 	}
 }
 
@@ -271,7 +284,7 @@ func (m *Model) structuredAddFieldLabel(i int) string {
 
 // updateStructuredAddKey handles the text prompt and starts validation when
 // the operator submits a directive line.
-func (m *Model) updateStructuredAddKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateStructuredAddKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.structuredAddCreating {
 		return m.updateNewNodeKey(msg)
 	}
@@ -370,7 +383,7 @@ func (m *Model) filteredStructuredItems() []string {
 	return filtered
 }
 
-func (m *Model) updateStructuredPickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateStructuredPickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		m.closeStructuredAdd()
@@ -443,7 +456,7 @@ func (m *Model) updateStructuredPickerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateStructuredFormKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateStructuredFormKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		if m.structuredAddEditing {
@@ -489,7 +502,7 @@ func (m *Model) updateStructuredFormKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // top-level block. Enter computes the insertion offset and opens the
 // editor; Esc returns to the directive picker when the placement came
 // from one, otherwise it cancels.
-func (m *Model) updateCommentPlacementKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateCommentPlacementKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
 		if m.structuredAddPlacementFromPicker {

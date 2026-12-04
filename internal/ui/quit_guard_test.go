@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
@@ -32,7 +32,7 @@ func unsavedWorkingModel(t *testing.T) *Model {
 // with unsaved edits opens the confirmation modal and does NOT quit.
 func TestModelQuit_UnsavedPromptsAndDoesNotQuit(t *testing.T) {
 	m := unsavedWorkingModel(t)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	m = updated.(*Model)
 	if m.quit {
 		t.Fatal("quit = true, want the unsaved prompt to intercept")
@@ -43,7 +43,7 @@ func TestModelQuit_UnsavedPromptsAndDoesNotQuit(t *testing.T) {
 	if cmd != nil {
 		t.Fatalf("got a command, want nil (no quit)")
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Unsaved changes") {
 		t.Errorf("prompt view missing the title:\n%s", view)
 	}
@@ -60,7 +60,7 @@ func TestModelQuit_NoUnsavedNoPrompt(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	m = updated.(*Model)
 	if !m.quit {
 		t.Fatal("quit = false, want an immediate quit")
@@ -86,11 +86,11 @@ func TestModelQuit_SaveFromPromptStays(t *testing.T) {
 	m.workingBytes = []byte("example.test {\n\trespond ok\n}\n")
 	m.workingValidated = true
 
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
 	if m.quit {
 		t.Fatal("quit = true after s from the prompt, want to stay in the app")
 	}
@@ -107,11 +107,11 @@ func TestModelQuit_SaveFromPromptStays(t *testing.T) {
 func TestModelQuit_DiscardQuits(t *testing.T) {
 	m := unsavedWorkingModel(t)
 	m.pendingEdit = &pendingEdit{path: "config/Caddyfile"}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt did not open")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'd', Text: "d"})
 	m = updated.(*Model)
 	if !m.quit {
 		t.Fatal("quit = false after d, want a quit")
@@ -130,11 +130,11 @@ func TestModelQuit_CancelStays(t *testing.T) {
 	m := unsavedWorkingModel(t)
 	pe := &pendingEdit{path: "config/Caddyfile", content: []byte("edited")}
 	m.pendingEdit = pe
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'q', Text: "q"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("unsaved prompt did not open")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.quit {
 		t.Fatal("quit = true after Esc, want to stay")
 	}
@@ -157,21 +157,21 @@ func TestModelNavigationNeverPrompts(t *testing.T) {
 	m.pendingEdit = &pendingEdit{path: "config/Caddyfile"}
 
 	// Cursor movement.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
 	if m.showUnsavedConfirm || m.quit {
 		t.Fatal("cursor navigation prompted or quit with unsaved edits")
 	}
 
 	// Search open and close.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: '/', Text: "/"})
 	if !m.searchActive {
 		t.Fatal("search did not open")
 	}
 	if m.showUnsavedConfirm {
 		t.Fatal("opening search prompted with unsaved edits")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showUnsavedConfirm || m.quit {
 		t.Fatal("closing search prompted or quit")
 	}
@@ -187,14 +187,14 @@ func TestModelNavigationNeverPrompts(t *testing.T) {
 	m = newLoadedModel(t, fakeLoader{state: state}, src)
 	m = resize(m, 120, 30)
 	m.workingBytes = []byte("changed\n")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'l', Text: "l"})
 	if !m.showLogs {
 		t.Fatal("log view did not open")
 	}
 	if m.showUnsavedConfirm || m.quit {
 		t.Fatal("opening the log view prompted or quit with unsaved edits")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.showLogs {
 		t.Fatal("log view did not close")
 	}
@@ -211,16 +211,16 @@ func TestModelHeader_UnsavedBadge(t *testing.T) {
 	}))
 	m := newLoadedModel(t, fakeLoader{state: state})
 	m = resize(m, 120, 30)
-	if strings.Contains(m.View(), "UNSAVED") {
+	if strings.Contains(m.View().Content, "UNSAVED") {
 		t.Fatal("UNSAVED badge shown without unsaved edits")
 	}
 	m.workingBytes = []byte("changed\n")
-	if !strings.Contains(m.View(), "UNSAVED") {
+	if !strings.Contains(m.View().Content, "UNSAVED") {
 		t.Error("UNSAVED badge missing with unsaved edits")
 	}
 	// Discarding clears the badge.
 	m.discardUnsaved()
-	if strings.Contains(m.View(), "UNSAVED") {
+	if strings.Contains(m.View().Content, "UNSAVED") {
 		t.Error("UNSAVED badge survived a discard")
 	}
 }
@@ -240,10 +240,10 @@ func TestModelSave_RetentionErrSurfaced(t *testing.T) {
 	}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	msg := cmd()
 	updated, _ = m.Update(msg)
@@ -268,10 +268,10 @@ func TestSaveFailure_RecoveryHint(t *testing.T) {
 	saver := &fakeSaver{err: &app.SaveError{BackupPath: "config/backups/Caddyfile.bak", Err: errors.New("boom")}}
 	m := newLoadedModel(t, fakeLoader{state: state}, formatter, saver)
 	m = resize(m, 80, 24)
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
 	m.Update(cmd())
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("enter")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 's', Text: "s"})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = updated.(*Model)
 	msg := cmd()
 	updated, _ = m.Update(msg)
@@ -309,16 +309,16 @@ func TestErrorHistory_RecordedAndOpened(t *testing.T) {
 	}
 
 	// The compact footer points to the palette instead of listing H.
-	if strings.Contains(stripANSI(m.View()), "H errors") || !strings.Contains(stripANSI(m.View()), "? commands") {
-		t.Errorf("footer should stay navigation-only:\n%s", m.View())
+	if strings.Contains(stripANSI(m.View().Content), "H errors") || !strings.Contains(stripANSI(m.View().Content), "? commands") {
+		t.Errorf("footer should stay navigation-only:\n%s", m.View().Content)
 	}
 
 	// H opens the history view.
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("H")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'H', Text: "H"})
 	if !m.showErrorHistory {
 		t.Fatal("showErrorHistory = false after H")
 	}
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "Error history") {
 		t.Errorf("history view missing the title:\n%s", view)
 	}
@@ -330,7 +330,7 @@ func TestErrorHistory_RecordedAndOpened(t *testing.T) {
 	}
 
 	// Esc closes the history view and clears its viewport content.
-	if updated, cmd := m.updateErrorHistoryKey(tea.KeyMsg{Type: tea.KeyEscape}); cmd != nil || updated.(*Model).showErrorHistory {
+	if updated, cmd := m.updateErrorHistoryKey(tea.KeyPressMsg{Code: tea.KeyEscape}); cmd != nil || updated.(*Model).showErrorHistory {
 		t.Fatalf("Esc did not close error history: show=%v cmd=%v", updated.(*Model).showErrorHistory, cmd)
 	}
 }
@@ -358,19 +358,19 @@ func TestErrorHistory_Scrolls(t *testing.T) {
 		m.recordError("op", fmt.Sprintf("msg %d", i), "next")
 	}
 	m = resize(m, 80, 12)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("H")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'H', Text: "H"})
 	// The viewport is sized on the first render; render once so the
 	// content overflows and scrolling is possible.
-	m.View()
-	initial := m.errorHistoryViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
-	if m.errorHistoryViewport.YOffset <= initial {
-		t.Errorf("PgDown did not advance the history scroll: %d -> %d", initial, m.errorHistoryViewport.YOffset)
+	m.render()
+	initial := m.errorHistoryViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
+	if m.errorHistoryViewport.YOffset() <= initial {
+		t.Errorf("PgDown did not advance the history scroll: %d -> %d", initial, m.errorHistoryViewport.YOffset())
 	}
-	after := m.errorHistoryViewport.YOffset
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	if m.errorHistoryViewport.YOffset >= after {
-		t.Errorf("PgUp did not retreat the history scroll: %d -> %d", after, m.errorHistoryViewport.YOffset)
+	after := m.errorHistoryViewport.YOffset()
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	if m.errorHistoryViewport.YOffset() >= after {
+		t.Errorf("PgUp did not retreat the history scroll: %d -> %d", after, m.errorHistoryViewport.YOffset())
 	}
 }
 
@@ -386,8 +386,8 @@ func TestEditorCancelled_SnapshotSurfaced(t *testing.T) {
 	saver := &fakeSaver{}
 	m := newLoadedModel(t, fakeLoader{state: state}, saver, editor)
 	m = resize(m, 120, 30)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.caddy document row
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown}) // a.example.test node
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.caddy document row
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown}) // a.example.test node
 	done := pressEditorKey(t, m)
 	m.Update(done)
 	if !strings.Contains(m.statusMessage, "recovery snapshot: editor-snapshot-9") {
@@ -403,11 +403,11 @@ func TestErrorHistory_EmptyStateAndKeys(t *testing.T) {
 		"config/Caddyfile": "example.test {\n\trespond ok\n}\n",
 	}))})
 	m = resize(m, 80, 24)
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("H")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'H', Text: "H"})
 	if !m.showErrorHistory {
 		t.Fatal("showErrorHistory = false after H")
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.View().Content)
 	if !strings.Contains(view, "no recorded errors") {
 		t.Errorf("empty error history should show the empty state:\n%s", view)
 	}
@@ -415,14 +415,14 @@ func TestErrorHistory_EmptyStateAndKeys(t *testing.T) {
 	// Scrolling keys keep the view open; ctrl+c requests quit.
 	m.recordError("op", "boom", "run make check")
 	m.recordError("op2", "boom again", "")
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyDown})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyDown})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgUp})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: tea.KeyPgDown})
 	if !m.showErrorHistory {
 		t.Fatal("scroll keys closed the error history")
 	}
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	updated, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if !updated.(*Model).showErrorHistory {
 		t.Fatal("ctrl+c closed the error history before quitting")
 	}
@@ -452,7 +452,7 @@ func TestErrorHistory_TinyWindow(t *testing.T) {
 	if got := m.unsavedConfirmView(2, 2); got == "" {
 		t.Error("unsavedConfirmView(2, 2) rendered empty")
 	}
-	m = keyPress(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m = keyPress(t, m, tea.KeyPressMsg{Code: 'x', Text: "x"})
 	if !m.showUnsavedConfirm {
 		t.Fatal("an unhandled key closed the unsaved-changes confirmation")
 	}

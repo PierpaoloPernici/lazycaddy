@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
@@ -26,7 +26,7 @@ type stubModel struct{ initCmd tea.Cmd }
 
 func (m stubModel) Init() tea.Cmd                       { return m.initCmd }
 func (m stubModel) Update(tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
-func (m stubModel) View() string                        { return "" }
+func (m stubModel) View() tea.View                      { return tea.NewView("") }
 
 // closingLogSource returns a LogSource whose Close is tracked through a
 // counter, so tests can assert the shutdown path closes it exactly once.
