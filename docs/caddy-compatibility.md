@@ -21,14 +21,15 @@ It is the operational compatibility record; broader design guidance remains in
 
 | Caddy version | Status | Review date | Evidence and scope |
 | --- | --- | --- | --- |
-| `v2.11.8` | Reviewed baseline (structured editing and recommended minimum) | 2026-11-04 | Official release notes, the `2.11` maintenance branch `admin.go` (`APIError` with `Warnings`), the `caddyconfig/warning` JSON shape, and the lexer behaviors for quoted braces, `import` in named routes and long heredoc markers. Security advisories assessed: none require a lazycaddy change. |
+| `v2.11.9` | Reviewed baseline (structured editing and recommended minimum) | 2026-12-04 | Official release notes and the `2.11` maintenance branch: FastCGI hardening, the `client_auth` policy merge error, path matcher placeholder handling, `plain_time_format` for `file_server browse` and the `httpcaddyfile.Helper.IsNamedRoute` plugin hook. Verified against the local lexer: `client_auth`, `plain_time_format`, `first_exist_fallback` and `env` survive a byte-exact round trip, and the `tls`, `file_server` and `php_fastcgi` forms see only positional arguments. |
+| `v2.11.8` | Reviewed | 2026-11-04 | Official release notes, the `2.11` maintenance branch `admin.go` (`APIError` with `Warnings`), the `caddyconfig/warning` JSON shape, and the lexer behaviors for quoted braces, `import` in named routes and long heredoc markers. Security advisories assessed: none require a lazycaddy change. |
 | `v2.11.7` | Reviewed | 2026-11-04 | Regression fixes for the `v2.11.6` idle timeouts, the `caddy fmt` end-of-input brace fix, placeholder behavior and the `Incremental` header. No parser, directive or Admin API contract change that affects lazycaddy. |
 | `v2.11.6` | Reviewed | 2026-11-04 | Admin API `/load` error contract change, `url_pattern` matcher, `timeouts` directive, new global options, stricter validation, header hardening. No structured-edit grammar change. |
 | `v2.11.5` | Tag without a published release | 2026-11-04 | Tag `v2.11.5` exists (2026-09-30) but its GitHub release was removed; `v2.11.6` followed the next day. Do not pin it and do not claim support for it. |
 | `v2.11.4` | Reviewed baseline for v0.3 | 2026-08-10 | Official release notes and current Caddy documentation; command, Caddyfile and import semantics reviewed. Repository tests use fakes and do not claim a live-daemon validation. |
 | Other `v2.11.x` releases | Unverified | — | No release-specific review has been recorded. Do not make version-specific structured-edit assumptions. |
 | Versions older than `v2.11.4` | Unverified | — | Generic browsing may still work, but no compatibility claim is made for structured editing or version-specific behavior. |
-| Versions newer than `v2.11.8` | Unverified until reviewed | — | Preserve unknown syntax and defer version-specific behavior until the release review is complete. |
+| Versions newer than `v2.11.9` | Unverified until reviewed | — | Preserve unknown syntax and defer version-specific behavior until the release review is complete. |
 
 ## v0.4.1 compatibility review (2026-08-21)
 
@@ -145,6 +146,58 @@ and running the TUI with elevated privileges remains unsupported.
 The reviewed baseline is now `v2.11.8`; unknown syntax and plugin directives
 remain preserved and raw-editable.
 
+## Compatibility review (2026-12-04) — v2.11.9
+
+`v2.11.9` was published on 2026-11-05, one day after the `v0.4.3` release, as a
+follow-up on top of `v2.11.8`: backported fixes plus two small additions. It
+becomes the reviewed baseline and the recommended minimum, because it completes
+the FastCGI hardening started in `v2.11.8`.
+
+**No change to the Caddyfile syntax.** Nothing in this release changes the
+lexer, the block grammar or the positional arguments of any reviewed form.
+The constructs it touches were verified against the local parser with a
+byte-exact round trip: a site block carrying `tls { client_auth { ... } }`,
+`file_server browse { plain_time_format ... }`,
+`php_fastcgi <gateway> { env ... first_exist_fallback ... }` and a `redir` with
+a status code is preserved verbatim, and the forms read only the positional
+arguments (`tls` none, `file_server` the browse mode, `php_fastcgi` the gateway,
+`redir` destination and status). Everything else stays inside the block, where
+the lossless model keeps it raw-editable.
+
+**Caddyfile validation error.** Conflicting `client_auth` between site blocks
+that share TLS connection policies for the same hostname is now an error
+instead of silently dropping the stricter policy (#8306). This is an adapter
+diagnostic: lazycaddy surfaces it through `caddy validate` and never
+re-implements the merge rule, so no code or fixture change is required. It is
+worth noting for operators, because a config that used to load can now be
+rejected at validation time.
+
+**Runtime and FastCGI behavior.** Ambiguous FastCGI script selection is now a
+`400` (escaped versus decoded path, and Windows 8.3 names or NTFS alternate data
+streams), configured `env` values take precedence over request headers
+(GHSA-q34h-28rj-5hjm), `HTTP_HOST` comes only from the routed host, and the
+`v2.11.8` PHP directory-index regression is fixed (#8352). All of these are
+behaviors of the running server, outside the scope of a Caddyfile editor: the
+reload result, validation diagnostics and upstream state are what lazycaddy
+reports, and it reports them without interpreting them.
+
+**Path matcher placeholders.** Placeholders such as `{env.FOO}` are no longer
+lower-cased before lookup and are compared case-insensitively against the
+request path (#8343). Matcher semantics live in Caddy; lazycaddy shows matcher
+names and navigates them, which is unaffected.
+
+**Additions.** `plain_time_format` inside a `file_server` `browse` block
+(#8084) and `httpcaddyfile.Helper.IsNamedRoute` for plugin authors (#8354). The
+first is a block option covered by the unknown-preserving rule; the second is a
+plugin API, and lazycaddy is not a Caddy plugin and does not import
+`httpcaddyfile`.
+
+**Admin API.** No `/load` contract change in this release: the `400` plus
+`{"error","warnings"}` body recorded above remains the contract to support.
+
+The reviewed baseline is now `v2.11.9`; unknown syntax and plugin directives
+remain preserved and raw-editable.
+
 ## Reviewed behavior baseline
 
 The following behaviors are the compatibility boundaries for v0.3:
@@ -168,6 +221,10 @@ The following behaviors are the compatibility boundaries for v0.3:
 - [x] Verify quoted braces, `import` in named routes and long heredoc markers
   against the local lexer/parser.
 - [x] Cover the `400` plus `warnings` Admin API body with runtime tests.
+- [x] Review `v2.11.9` (2026-12-04): FastCGI hardening, the `client_auth` policy
+  error, path matcher placeholders, `plain_time_format` and the plugin hook.
+- [x] Verify that the `v2.11.9` constructs round-trip byte-exactly through the
+  local parser and stay out of the reviewed positional grammars.
 - [x] Add focused fixtures for imports, globs, cycles, comments, quoted braces,
   brace-less sites, heredocs, placeholders, matchers, snippets, named routes
   and escaped input.
@@ -237,6 +294,7 @@ For every relevant Caddy release:
 
 ## Authoritative sources
 
+- [Caddy v2.11.9 release](https://github.com/caddyserver/caddy/releases/tag/v2.11.9)
 - [Caddy v2.11.8 release](https://github.com/caddyserver/caddy/releases/tag/v2.11.8)
 - [Caddy v2.11.7 release](https://github.com/caddyserver/caddy/releases/tag/v2.11.7)
 - [Caddy v2.11.6 release](https://github.com/caddyserver/caddy/releases/tag/v2.11.6)
