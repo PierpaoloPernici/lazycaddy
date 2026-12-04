@@ -201,8 +201,16 @@ without it every module opens its own pull request and the transitive set drifts
   graph (tool dependencies of dependencies such as `golang.org/x/tools`,
   `golang.org/x/mod`, `cpuguy83/go-md2man`). Do not try to upgrade those here;
   they move only when the module that requires them moves.
-- A dependency bump must not raise the toolchain floor: `go get -u` rewrites
-  `go 1.26` to `go 1.26.0`, so restore the short form before committing.
+- The `go` directive states the minimum version required to build this module,
+  and `go get -u` normalizes it to the `1.26.0` triple form. Do not fight that
+  normalization by hand: a module dependency can legitimately raise the floor,
+  and `go 1.26` without the patch component is not accepted by a toolchain that
+  needs `1.26.0` — the build then fails with "updates to go.mod needed" and
+  `go mod tidy` rewrites the short form back. Accept the triple form the tool
+  produces and let CI decide whether the floor is still correct.
+- If a dependency bump would raise the floor above what the project wants to
+  support, downgrade that dependency instead of editing the directive, and
+  record the decision in the pull request body.
 - Transitive upgrades are patch-level by default. Treat a major bump of a
   rendering or terminal dependency as a feature change with its own review,
   and check the corresponding release notes first.
