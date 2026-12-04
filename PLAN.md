@@ -21,7 +21,7 @@ The UI must never reload Caddy implicitly after an edit.
 
 ## Current implementation status
 
-The latest release is v0.4.3. The configuration-engine spike, v0.1/v0.2
+The latest release is v0.4.4. The configuration-engine spike, v0.1/v0.2
 read-only-by-default TUI milestones, v0.3 structured editing and v0.4 source
 inspection and runtime/TLS dashboards are complete. The v0.4 series includes
 semantic highlighting, matcher navigation, inline findings, Caddy diagnostics,
@@ -29,6 +29,8 @@ source folding, source-aware log filtering, safety/performance fixes and
 single-slot editor recovery snapshots. v0.4.3 is a compatibility update: a
 rejected reload now reports the warnings Caddy returns with the error, and the
 reviewed Caddy baseline is v2.11.9 (recorded in docs/caddy-compatibility.md).
+v0.4.4 moves the terminal stack to Charm v2 on the `charm.land` module paths,
+keeping color downsampling, `NO_COLOR` handling and pane alignment intact.
 Remote operations remain the next
 planned area, organized as independent inspection / write / service-control
 tracks with separate entry criteria (see "v0.5 and later"); none is committed

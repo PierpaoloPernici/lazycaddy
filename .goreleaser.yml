@@ -173,6 +173,46 @@ release:
 
     The Caddyfile remains the source of truth, and no operation reloads or
     modifies Caddy implicitly.
+    {{- else if eq .Version "0.4.4" }}
+    lazycaddy {{ .Version }} is now available.
+
+    This release moves the terminal stack to Charm v2. Bubble Tea, Lip
+    Gloss and Bubbles now come from their `charm.land` module paths, because
+    the `github.com/charmbracelet` majors are deprecated upstream and no
+    longer receive updates. Nothing else about the workflow changes: the
+    keybindings, the views and the safe editing flow are the ones you know.
+
+    Two upstream changes needed real work, and both are verified rather than
+    assumed. Lip Gloss v2 sizes a style by its total box instead of its
+    content area, and grows a box whose content overflows instead of clipping
+    it, so the layout now states visible rows and columns explicitly and the
+    pane borders stay aligned. The same release moved color downsampling out
+    of `Style.Render` into the writer, which is where Bubble Tea v2 performs
+    it: color output keeps degrading correctly on 256-color and monochrome
+    terminals, and `NO_COLOR` is honored.
+
+    The selection highlight also keeps its guaranteed appearance under a
+    monochrome profile. It used to infer one from a rendered cell carrying no
+    color; with full-fidelity rendering that inference no longer holds, so the
+    detected terminal profile is consulted directly.
+
+    Key handling moved to the v2 message types: a key is a code plus a
+    modifier rather than a type, so the Emacs-style bindings in the structured
+    input fields are matched that way, and the space bar is reported as
+    `space`. Mouse events are split by event type. Terminal features such as
+    the alternate screen and mouse tracking are now declared on the view
+    instead of program options.
+
+    The lower-level Charm modules (`x/ansi`, `x/cellbuf`, `x/term`,
+    `colorprofile`, `ultraviolet`) stay on their GitHub paths: they never
+    moved, and the `charm.land` equivalents are not real module paths.
+
+    Maintenance: `charmbracelet/x/ansi` moved to v0.12.0, the transitive
+    terminal and syscall modules were refreshed, and Dependabot now groups
+    routine patch and minor updates into a single pull request.
+
+    The Caddyfile remains the source of truth, and no operation reloads or
+    modifies Caddy implicitly.
     {{- else }}
     lazycaddy {{ .Version }} is now available.
 
