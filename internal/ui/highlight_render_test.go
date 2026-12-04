@@ -11,8 +11,8 @@ import (
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
 
-// renderWithANSI renders through highlightSource with ANSI output forced on,
-// then restores the terminal-agnostic profile. Without the forced profile
+// renderWithANSI renders through highlightSource and downsamples the result to
+// the ANSI-256 profile. Without that downsampling
 // lipgloss emits no escape sequences when stdout is not a TTY, so the style
 // assertions below would silently test nothing.
 func renderWithANSI(src []byte) string {

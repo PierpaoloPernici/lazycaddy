@@ -10,8 +10,8 @@ import (
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
 
-// renderCompactANSI renders one compact log line with ANSI output forced
-// on, then restores the terminal-agnostic profile, mirroring renderWithANSI.
+// renderCompactANSI renders one compact log line and downsamples it to the
+// ANSI-256 profile the color assertions describe, mirroring renderWithANSI.
 func renderCompactANSI(entry logs.Entry, maxW int) string {
 	return ansi256(renderCompactLogLine(entry, maxW))
 }

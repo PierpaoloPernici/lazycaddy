@@ -13,6 +13,10 @@ import (
 	"github.com/PierpaoloPernici/lazycaddy/internal/config"
 )
 
+// modulePath is the import path of this module, used by the headless program
+// wrapper to tell an application message from a dependency's message.
+const modulePath = "github.com/PierpaoloPernici/lazycaddy"
+
 // quitAfterFirstUpdate wraps a real Bubble Tea model and quits the program
 // as soon as an application message has been handled. It lets the RunE
 // integration test drive the entire command wiring (loader, validator,
@@ -35,19 +39,20 @@ func (q quitAfterFirstUpdate) Init() tea.Cmd { return q.inner.Init() }
 func (q quitAfterFirstUpdate) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	inner, cmd := q.inner.Update(msg)
 	q.inner = inner
-	if isTeaMessage(msg) {
+	if !isAppMessage(msg) {
 		return q, cmd
 	}
 	q.updated = true
 	return q, tea.Sequence(cmd, tea.Quit)
 }
 
-// isTeaMessage reports whether msg belongs to Bubble Tea itself rather than to
-// the application, which is how the wrapper tells a startup or input message
-// from the result of one of the model's Init commands.
-func isTeaMessage(msg tea.Msg) bool {
+// isAppMessage reports whether msg comes from this module rather than from a
+// dependency. Comparing against a single package would be too narrow: Bubble
+// Tea forwards terminal query replies typed by its input layer, so a message
+// can arrive from a dependency without being an application message.
+func isAppMessage(msg tea.Msg) bool {
 	t := reflect.TypeOf(msg)
-	return t != nil && t.PkgPath() == "charm.land/bubbletea/v2"
+	return t != nil && strings.HasPrefix(t.PkgPath(), modulePath+"/")
 }
 
 func (q quitAfterFirstUpdate) View() tea.View { return q.inner.View() }

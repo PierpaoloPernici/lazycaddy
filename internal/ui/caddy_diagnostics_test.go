@@ -16,7 +16,7 @@ import (
 )
 
 // renderWithANSIDiags renders through highlightSource with advisory findings
-// and authoritative caddy diagnostics, forcing ANSI output on.
+// and authoritative caddy diagnostics, downsampled to the ANSI-256 profile.
 func renderWithANSIDiags(src []byte, startLine, endLine int, findings []caddyfile.InlineFinding, diags []validator.Diagnostic) string {
 	return ansi256(highlightSource(src, startLine, endLine, findings, diags))
 }

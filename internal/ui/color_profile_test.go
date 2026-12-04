@@ -22,19 +22,8 @@ import (
 // ansi256 downsamples a rendered string to the ANSI-256 profile, which is the
 // profile the color assertions in this package describe.
 func ansi256(s string) string {
-	return downsample(colorprofile.ANSI256, s)
-}
-
-// downsample renders s through a writer pinned to profile.
-func downsample(profile colorprofile.Profile, s string) string {
 	var buf bytes.Buffer
-	w := &colorprofile.Writer{Forward: &buf, Profile: profile}
+	w := &colorprofile.Writer{Forward: &buf, Profile: colorprofile.ANSI256}
 	fmt.Fprint(w, s)
 	return buf.String()
-}
-
-// noColorProfile downsamples a rendered string as a monochrome terminal
-// would receive it.
-func noColorProfile(s string) string {
-	return downsample(colorprofile.Ascii, s)
 }

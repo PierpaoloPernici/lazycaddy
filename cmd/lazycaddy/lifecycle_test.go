@@ -14,8 +14,8 @@ import (
 )
 
 // errSentinelRun is the sentinel Run failure injected into runTUI for the
-// error-path test. bubbletea v1.3.10 has no message-to-error mechanism
-// (Run only fails on TTY/panic/kill paths), so the injected run function is
+// error-path test. Bubble Tea has no message-to-error mechanism (Run only
+// fails on TTY/panic/kill paths), so the injected run function is
 // the deterministic way to exercise the error path; the success path below
 // drives a real headless tea.Program.
 var errSentinelRun = errors.New("sentinel TUI failure")
@@ -93,8 +93,8 @@ func (c *countingMonitor) Close() error {
 }
 
 // TestRunTUI_ClosesLogSourceOnError verifies the shutdown path still closes
-// the log source when Run fails. bubbletea v1.3.10 cannot make Run fail via
-// a model message, so the helper's run function is injected with a sentinel
+// the log source when Run fails. Bubble Tea cannot make Run fail via a model
+// message, so the helper's run function is injected with a sentinel
 // error (documented fallback).
 func TestRunTUI_ClosesLogSourceOnError(t *testing.T) {
 	src, closes := closingLogSource(nil)

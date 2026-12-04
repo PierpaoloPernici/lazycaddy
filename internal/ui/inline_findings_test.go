@@ -14,13 +14,13 @@ import (
 )
 
 // renderWithANSIInline renders through highlightSource with advisory inline
-// findings and ANSI output forced on, restoring the terminal-agnostic profile.
+// findings, downsampled to the ANSI-256 profile the color assertions describe.
 func renderWithANSIInline(src []byte, findings []caddyfile.InlineFinding) string {
 	return ansi256(highlightSource(src, 0, 0, findings, nil))
 }
 
 // renderWithANSIInlineSelected renders through highlightSource with inline
-// findings and an active selected-line range, forcing ANSI output.
+// findings and an active selected-line range, downsampled to ANSI-256.
 func renderWithANSIInlineSelected(src []byte, selStart, selEnd int, findings []caddyfile.InlineFinding) string {
 	return ansi256(highlightSource(src, selStart, selEnd, findings, nil))
 }
