@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
@@ -21,8 +20,7 @@ func renderWithANSI(src []byte) string {
 }
 
 func renderWithANSISelected(src []byte, startLine, endLine int) string {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer ansiColorProfile()()
 	return highlightSource(src, startLine, endLine, nil, nil)
 }
 
@@ -328,8 +326,7 @@ func TestHighlightSourceNoSelection(t *testing.T) {
 // renderLogDetailANSI renders one entry's detail with ANSI output forced
 // on, then restores the terminal-agnostic profile, mirroring renderWithANSI.
 func renderLogDetailANSI(entry logs.Entry, maxW int) []string {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer ansiColorProfile()()
 	return renderLogDetail(entry, maxW)
 }
 

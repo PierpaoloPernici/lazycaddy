@@ -8,7 +8,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -19,8 +18,7 @@ import (
 // renderWithANSIDiags renders through highlightSource with advisory findings
 // and authoritative caddy diagnostics, forcing ANSI output on.
 func renderWithANSIDiags(src []byte, startLine, endLine int, findings []caddyfile.InlineFinding, diags []validator.Diagnostic) string {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer ansiColorProfile()()
 	return highlightSource(src, startLine, endLine, findings, diags)
 }
 
@@ -28,8 +26,7 @@ func renderWithANSIDiags(src []byte, startLine, endLine int, findings []caddyfil
 // background badge with its own style: amber hint, blue info, red error,
 // orange warning. The marker character stays distinct (never colour alone).
 func TestGutterBadges_StyledPerMarker(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	withANSIColorProfile(t)
 	src := []byte("example.test {\n\thint line\n\tinfo line\n\terror line\n\twarn line\n}\n")
 	findings := []caddyfile.InlineFinding{
 		{StartLine: 2, Start: 1, End: 5, Severity: caddyfile.SeverityAdvisoryHint},
@@ -67,8 +64,7 @@ func TestGutterBadges_StyledPerMarker(t *testing.T) {
 // gutter width and the source text never shifts horizontally between marked
 // and unmarked lines.
 func TestGutterBadges_ConstantWidth(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	withANSIColorProfile(t)
 	src := []byte("example.test {\n\tbogus x\n\trespond ok\n}\n")
 	diags := []validator.Diagnostic{
 		{Line: 2, Column: 1, Message: "boom", Severity: validator.SeverityError},

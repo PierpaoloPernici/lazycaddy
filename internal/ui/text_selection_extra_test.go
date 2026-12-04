@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/selection"
@@ -317,8 +316,7 @@ func TestRenderSelectionOverlay_Guards(t *testing.T) {
 // TestSelectionHighlightColor_NoColorFallback verifies the dark variant is
 // used when the terminal carries no color profile.
 func TestSelectionHighlightColor_NoColorFallback(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.Ascii)
-	defer lipgloss.SetColorProfile(termenv.ANSI256)
+	withColorProfile(t, termenv.Ascii, termenv.ANSI256)
 	if got := selectionHighlightColor(); got != selectionBackgroundDarkColor {
 		t.Errorf("no-color profile should use the dark variant, got %v", got)
 	}
@@ -327,8 +325,7 @@ func TestSelectionHighlightColor_NoColorFallback(t *testing.T) {
 // TestSelectionHighlightColor_AnsiProfile verifies the primary path: under
 // an ANSI profile the probe carries a real background color.
 func TestSelectionHighlightColor_AnsiProfile(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	withANSIColorProfile(t)
 	if got := selectionHighlightColor(); got == nil {
 		t.Error("ANSI profile should resolve a real background color")
 	}

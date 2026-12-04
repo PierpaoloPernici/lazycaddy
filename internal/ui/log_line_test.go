@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/logs"
 )
@@ -14,8 +13,7 @@ import (
 // renderCompactANSI renders one compact log line with ANSI output forced
 // on, then restores the terminal-agnostic profile, mirroring renderWithANSI.
 func renderCompactANSI(entry logs.Entry, maxW int) string {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer ansiColorProfile()()
 	return renderCompactLogLine(entry, maxW)
 }
 

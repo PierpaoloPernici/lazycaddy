@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 
 	"github.com/PierpaoloPernici/lazycaddy/internal/app"
 	"github.com/PierpaoloPernici/lazycaddy/internal/caddyfile"
@@ -18,16 +16,14 @@ import (
 // renderWithANSIInline renders through highlightSource with advisory inline
 // findings and ANSI output forced on, restoring the terminal-agnostic profile.
 func renderWithANSIInline(src []byte, findings []caddyfile.InlineFinding) string {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer ansiColorProfile()()
 	return highlightSource(src, 0, 0, findings, nil)
 }
 
 // renderWithANSIInlineSelected renders through highlightSource with inline
 // findings and an active selected-line range, forcing ANSI output.
 func renderWithANSIInlineSelected(src []byte, selStart, selEnd int, findings []caddyfile.InlineFinding) string {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer ansiColorProfile()()
 	return highlightSource(src, selStart, selEnd, findings, nil)
 }
 
@@ -627,8 +623,7 @@ func TestInlineReviewLabel_Unknown(t *testing.T) {
 // TestInlineReviewLabel_UsesGutterBadges verifies the advisory markers in
 // the review use the same background badges as the source-pane gutter.
 func TestInlineReviewLabel_UsesGutterBadges(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	withANSIColorProfile(t)
 	// Render the labels first, then resolve the badge SGRs: sgrOf restores
 	// the Ascii profile after each call.
 	hint := inlineReviewLabel(caddyfile.SeverityAdvisoryHint)
@@ -897,8 +892,7 @@ func TestInlineCaddyBlock_States(t *testing.T) {
 // stays visually distinct and is not forced onto the advisory text (the Caddy
 // error keeps its own error color, separate from advisory hint/info).
 func TestInlineCaddyBlock_ErrorMarkerDistinct(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
+	withANSIColorProfile(t)
 	m := matcherModel(t, "example.test {\n\trespond ok\n}\n")
 	m.inlineCaddy = &inlineCaddyState{
 		phase: "result", errors: 1, summary: "boom",
